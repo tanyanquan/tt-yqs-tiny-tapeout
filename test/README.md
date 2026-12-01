@@ -11,16 +11,20 @@ make -B SIM=icarus
 python -m cocotb_tools.check_results results.xml
 ```
 
-Open `output/eight-bars.wav`. The normal-speed test samples the observed transitions of `uo_out[7]` at 48 kHz. The WAV contains 768,000 mono samples covering 16 seconds from the cue. A low pin maps to silence and a high pin to half amplitude. To write the WAV elsewhere, run the following from `test/` with the same environment active.
+Listen to `output/eight-bars.wav` for the original key and `output/eight-bars-plus-seven.wav` for the melody a perfect fifth higher. Both recordings sample the observed transitions of `uo_out[7]` at 48 kHz and contain 768,000 mono samples covering 16 seconds from the cue. A low pin maps to silence and a high pin to half amplitude. To write the WAVs elsewhere, run the following from `test/` with the same environment active.
 
 ```sh
-WAV_PATH="$PWD/eight-bars.wav" make -B SIM=icarus
+WAV_PATH="$PWD/eight-bars.wav" TRANSPOSE_WAV_PATH="$PWD/eight-bars-plus-seven.wav" make -B SIM=icarus
 python -m cocotb_tools.check_results results.xml
 ```
 
 The tests read the note names and sixteenth-note lengths from `score/lead.txt` and calculate the expected pin edges using equal-tempered pitches and the 1 MHz clock. At 120 BPM, eight bars of 4/4 take 16 seconds. At double speed the same pitches take eight seconds. The tests check every audio edge and rest, measure pitch from rising edges within each note, and switch the speed input during playback to check that speed is latched at the cue.
 
 At both speeds, a press on the last busy clock must be ignored and a press one clock later must restart the opening. The tests reset during the first sounding note of the replay and check that holding start through reset release keeps the pin silent. A further fast rendition checks a cue held continuously through the end of the phrase.
+
+The transpose tests measure opening-note edges for every sign and magnitude switch pattern, including both zero settings and the codes above twelve. Full-score runs check the seven-segment glyph near the start, middle and end of each event, audio and display silence during rests, and audio edge times in the original key, seven semitones up, and an octave down. One performance changes the switches during a sounding note and again during a later rest, checking that each new setting takes effect at the following event. The checks include the low G2 and high G6 reached by the supplied score.
+
+With `ui_in[7]` high the display previews the live magnitude. The tests check every magnitude and sign in idle, switch between views mid-note, preview a new magnitude during a silent rest, and reset with magnitude view selected.
 
 To inspect the pin trace, run `gtkwave tb.fst tb.gtkw` from `test/`. The trace omits the free-running clock to keep the waveform file compact.
 

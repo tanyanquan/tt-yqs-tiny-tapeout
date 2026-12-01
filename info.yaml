@@ -3,7 +3,7 @@ project:
   title:        "Le Poisson Steve"
   author:       "Tan Yan Quan"
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Plays eight bars of Le Poisson Steve as a one-bit square wave"
+  description:  "Eight-bar square-wave melody with switch-selectable semitone transposition and a seven-segment display"
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
   clock_hz:     1000000
 
@@ -27,21 +27,21 @@ pinout:
   # Inputs
   ui[0]: "Start (rising edge)"
   ui[1]: "Double speed (sampled at start)"
-  ui[2]: ""
-  ui[3]: ""
-  ui[4]: ""
-  ui[5]: ""
-  ui[6]: ""
-  ui[7]: ""
+  ui[2]: "Transpose magnitude, 1 semitone"
+  ui[3]: "Transpose magnitude, 2 semitones"
+  ui[4]: "Transpose magnitude, 4 semitones"
+  ui[5]: "Transpose magnitude, 8 semitones"
+  ui[6]: "Transpose direction (0 up, 1 down)"
+  ui[7]: "Display (0 sounding note, 1 transpose magnitude)"
 
   # Outputs
-  uo[0]: ""
-  uo[1]: ""
-  uo[2]: ""
-  uo[3]: ""
-  uo[4]: ""
-  uo[5]: ""
-  uo[6]: ""
+  uo[0]: "Seven-segment A"
+  uo[1]: "Seven-segment B"
+  uo[2]: "Seven-segment C"
+  uo[3]: "Seven-segment D"
+  uo[4]: "Seven-segment E"
+  uo[5]: "Seven-segment F"
+  uo[6]: "Seven-segment G"
   uo[7]: "Mono square-wave audio"
 
   # Bidirectional pins

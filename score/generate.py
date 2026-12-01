@@ -10,46 +10,76 @@ RTL = SCORE.parent.parent / "src" / "melody_score.v"
 BEGIN = "    // BEGIN generated score\n"
 END = "    // END generated score\n"
 SEMITONES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+NOTE_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+# Active-high gfedcba. The display uses lowercase b and d.
+SEGMENTS = {"C": 0x39, "D": 0x5E, "E": 0x79, "F": 0x71, "G": 0x3D, "A": 0x77, "B": 0x7C}
 
 
-def half_reload(pitch):
-    if pitch == "R":
-        return 0
+def midi_note(pitch):
     letter, accidental, octave = re.fullmatch(r"([A-G])([#b]?)([0-9])", pitch).groups()
-    midi = (int(octave) + 1) * 12 + SEMITONES[letter] + {"#": 1, "b": -1, "": 0}[accidental]
+    return (int(octave) + 1) * 12 + SEMITONES[letter] + {"#": 1, "b": -1, "": 0}[accidental]
+
+
+def half_reload(midi):
     hz = 440.0 * 2 ** ((midi - 69) / 12)
     reload_value = round(1_000_000 / (2 * hz)) - 1
-    if not 1 <= reload_value <= 4095:
-        raise ValueError(f"{pitch} falls outside the player's 12-bit pitch range")
+    if not 1 <= reload_value <= 8191:
+        raise ValueError(f"Transposed MIDI note {midi} falls outside the player's 13-bit pitch range")
     return reload_value
 
 
 def generate():
-    rows = []
-    size = 0
+    events = []
+    pitches = set()
     for bar, line in enumerate(SCORE.read_text(encoding="utf-8").splitlines(), start=1):
         total = 0
-        rows.append(f"            // Bar {bar}")
         for token in line.split():
             event = re.fullmatch(r"(R|[A-G][#b]?[0-9]):([0-9]+)", token)
             if not event or not 1 <= int(event[2]) <= 15:
                 raise ValueError(f"Bar {bar}: expected pitch and 1 to 15 ticks, got {token!r}")
             pitch, ticks = event[1], int(event[2])
-            rows.append(f"            {size:2d}: lookup = {{12'd{half_reload(pitch)}, 4'd{ticks}}};  // {pitch}")
+            midi = None if pitch == "R" else midi_note(pitch)
+            if midi is not None:
+                pitches.update(range(midi - 12, midi + 13))
+            events.append((bar, pitch, midi, ticks))
             total += ticks
-            size += 1
         if total != 16:
             raise ValueError(f"Bar {bar} has {total} ticks; expected 16 in 4/4")
-    if not size:
+    if not events:
         raise ValueError("Empty score")
+    lowest = min(pitches, default=0)
+    # The twelve-note margin below every written note also leaves base code 0 free for rests.
+    pitch_bits = max(5, (max(pitches, default=0) - lowest).bit_length())
+    rows = []
+    previous_bar = 0
+    for index, (bar, pitch, midi, ticks) in enumerate(events):
+        if bar != previous_bar:
+            rows.append(f"            // Bar {bar}")
+            previous_bar = bar
+        code = 0 if midi is None else midi - lowest
+        rows.append(f"            {index:2d}: event_data = {{{pitch_bits}'d{code}, 4'd{ticks}}};  // {pitch}")
+    tones = []
+    for midi in sorted(pitches):
+        name = NOTE_NAMES[midi % 12]
+        tones.append(f"            {midi - lowest:2d}: tone_data = {{13'd{half_reload(midi)}, "
+                     f"7'h{SEGMENTS[name[0]]:02x}}};  // {name}{midi // 12 - 1}")
     return "\n".join([
-        f"    localparam EVENT_COUNT = {size};",
+        f"    localparam EVENT_COUNT = {len(events)};",
         "    localparam INDEX_WIDTH = EVENT_COUNT > 1 ? $clog2(EVENT_COUNT) : 1;",
-        "    function [15:0] lookup;",
+        f"    localparam PITCH_BITS = {pitch_bits};",
+        "    function [PITCH_BITS+3:0] event_data;",
         "        input [INDEX_WIDTH-1:0] address;",
         "        case (address)",
         *rows,
-        "            default: lookup = {12'd0, 4'd1};",
+        "            default: event_data = 1;  // one-tick rest",
+        "        endcase",
+        "    endfunction",
+        "",
+        "    function [19:0] tone_data;",
+        "        input [PITCH_BITS-1:0] pitch;",
+        "        case (pitch)",
+        *tones,
+        "            default: tone_data = 0;",
         "        endcase",
         "    endfunction",
         "",

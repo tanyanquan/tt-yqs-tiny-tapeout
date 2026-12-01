@@ -21,6 +21,8 @@ module tb ();
   reg [7:0] ui_in;
   reg [7:0] uio_in;
   wire [7:0] uo_out;
+  // Observe just the audio bit even when the seven display pins also change.
+  wire audio_pin = uo_out[7];
   wire [7:0] uio_out;
   wire [7:0] uio_oe;
 `ifdef GL_TEST

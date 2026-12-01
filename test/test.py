@@ -19,7 +19,14 @@ PIN_TOL_PS = 200_000   # Allow gate delay; a whole clock of error must fail.
 SCORE_PATH = Path(__file__).resolve().parents[1] / "score" / "lead.txt"
 
 
-def read_score():
+NOTE_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+SEGMENTS = {"A": 0x77, "B": 0x7C, "C": 0x39, "D": 0x5E,
+            "E": 0x79, "F": 0x71, "G": 0x3D, "R": 0}
+MAGNITUDE_SEGMENTS = (0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D,
+                      0x07, 0x7F, 0x6F, 0x77, 0x7C, 0x39)
+
+
+def read_score(transpose=0):
     """Read the musical score and derive ideal frequencies independently of the ROM."""
     events = []
     semitones = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
@@ -36,7 +43,9 @@ def read_score():
                 assert match, f"Invalid note {note}"
                 letter, accidental, octave = match.groups()
                 midi = 12 * (int(octave) + 1) + semitones[letter] + {"#": 1, "b": -1, "": 0}[accidental]
+                midi += transpose
                 hz = 440 * 2 ** ((midi - 69) / 12)
+                note = f"{NOTE_NAMES[midi % 12]}{midi // 12 - 1}"
             events.append((note, hz, ticks))
     assert sum(ticks for _, _, ticks in events) == 8 * 16, "Expected eight bars of 4/4"
     assert any(hz is not None for _, hz, _ in events), "Score has no sounding notes"
@@ -86,19 +95,39 @@ async def reset(dut):
     dut.rst_n.value = 1
 
 
-async def press(dut, double_speed):
+def pitch_switches(semitones):
+    return (int(semitones < 0) << 6) | (abs(semitones) << 2)
+
+
+async def set_and_check_view(dut, controls, expected):
     await FallingEdge(dut.clk)
-    dut.ui_in.value = (double_speed << 1) | 1
+    dut.ui_in.value = controls
+    await RisingEdge(dut.clk)
+    await Timer(250, unit="ns")
+    assert int(dut.uo_out.value) & 0x7F == expected, f"ui_in={controls:#04x}"
+
+
+async def press(dut, double_speed, transpose=0):
+    await FallingEdge(dut.clk)
+    dut.ui_in.value = pitch_switches(transpose) | (double_speed << 1) | 1
     await RisingEdge(dut.clk)
     return get_sim_time(unit="ps")
 
 
 async def record_pin(dut, edges):
     while True:
-        await ValueChange(dut.uo_out)
-        value = int(dut.uo_out.value)
-        assert value in (0x00, 0x80), f"Unexpected output pins: {value:#04x}"
-        edges.append((get_sim_time(unit="ps"), value >> 7))
+        await ValueChange(dut.audio_pin)
+        edges.append((get_sim_time(unit="ps"), int(dut.audio_pin.value)))
+
+
+async def check_display(dut, onset_ps, windows):
+    for note, _, start_us, end_us in windows:
+        for sample_us in (start_us, (start_us + end_us) // 2, end_us - 1):
+            # Read the settled glyph a quarter clock after the sample edge.
+            sample_ps = onset_ps + sample_us * PS_PER_US + 250_000
+            await Timer(sample_ps - get_sim_time(unit="ps"), unit="ps")
+            segments = int(dut.uo_out.value) & 0x7F
+            assert segments == SEGMENTS[note[0]], f"{note} at {sample_us} us: segments {segments:#04x}"
 
 
 def compare_edges(edges, expected):
@@ -126,9 +155,9 @@ def check_score(dut, edges, windows):
         dut._log.info("%s at %d us: %.3f Hz over %d us", note, start_us, measured, end_us - start_us)
 
 
-def write_pin_wav(edges, duration_us):
+def write_pin_wav(edges, duration_us, path_env="WAV_PATH", filename="eight-bars.wav"):
     """Sample the captured pin levels at 48 kHz with zero-order hold."""
-    output = Path(os.environ.get("WAV_PATH", "output/eight-bars.wav"))
+    output = Path(os.environ.get(path_env, Path("output") / filename))
     output.parent.mkdir(parents=True, exist_ok=True)
     pcm = bytearray()
     next_edge = 0
@@ -167,7 +196,7 @@ async def check_replay_and_reset(dut, double_speed, end_ps, windows):
         [(time - onset_ps, level) for time, level in edges],
         [((pickup_us + n * half_us) * PS_PER_US, level) for n, level in enumerate((1, 0, 1))],
     )
-    assert int(dut.uo_out.value) == 0x80
+    assert int(dut.audio_pin.value) == 1
     await FallingEdge(dut.clk)
     dut.rst_n.value = 0
     await RisingEdge(dut.clk)
@@ -187,6 +216,7 @@ async def play_score(dut, double_speed):
     edges = []
     capture = cocotb.start_soon(record_pin(dut, edges))
     onset_ps = await press(dut, double_speed)
+    display = cocotb.start_soon(check_display(dut, onset_ps, windows))
     await FallingEdge(dut.clk)
     dut.ui_in.value = ((1 - double_speed) << 1) | 1   # Change speed during playback.
     await Timer(duration_us - 1, unit="us")
@@ -196,6 +226,7 @@ async def play_score(dut, double_speed):
     assert end_ps == onset_ps + duration_us * PS_PER_US
     await Timer(250, unit="ns")
     capture.cancel()
+    await display
     assert int(dut.uo_out.value) == 0
     assert int(dut.uio_out.value) == int(dut.uio_oe.value) == 0
     relative = [(time - onset_ps, level) for time, level in edges]
@@ -209,25 +240,94 @@ async def play_score(dut, double_speed):
 @cocotb.test()
 @cocotb.parametrize(double_speed=[0, 1])
 async def reject_start_on_last_clock(dut, double_speed):
-    windows = list(event_windows(read_score(), double_speed))
+    transpose = -12 if double_speed else 7
+    controls = pitch_switches(transpose) | (double_speed << 1)
+    windows = list(event_windows(read_score(transpose), double_speed))
     pickup_us, half_us = first_note(windows)
     await reset(dut)
-    await press(dut, double_speed)
+    edges = []
+    capture = cocotb.start_soon(record_pin(dut, edges))
+    onset_ps = await press(dut, double_speed, transpose)
+    display = cocotb.start_soon(check_display(dut, onset_ps, windows))
     await FallingEdge(dut.clk)
-    dut.ui_in.value = double_speed << 1
+    dut.ui_in.value = controls
     await Timer(windows[-1][3] - 1, unit="us")
-    dut.ui_in.value = (double_speed << 1) | 1
+    dut.ui_in.value = controls | 1
     await RisingEdge(dut.clk)           # Last busy clock.
     await Timer(250, unit="ns")
+    capture.cancel()
+    await display
+    relative = [(time - onset_ps, level) for time, level in edges]
+    check_score(dut, relative, windows)
+    if not double_speed:
+        path = write_pin_wav(relative, windows[-1][3], "TRANSPOSE_WAV_PATH", "eight-bars-plus-seven.wav")
+        dut._log.info("Wrote +7 semitone normal-speed pin capture to %s", path)
     await assert_quiet(dut, pickup_us + 2 * half_us + 5)
 
 
 @cocotb.test()
 async def held_cue_plays_once(dut):
-    windows = list(event_windows(read_score(), double_speed=1))
+    # Flip midway through a sounding note, then again during a later rest.
+    low = read_score(-12)
+    fifth = read_score(7)
+    high = read_score(12)
+    rest_index = next(i for i in range(3, len(low)) if low[i][1] is None)
+    windows = list(event_windows(low[:2] + fifth[2:rest_index] + high[rest_index:], double_speed=1))
+    switch_us = (windows[1][2] + windows[1][3]) // 2
+    rest_switch_us = (windows[rest_index][2] + windows[rest_index][3]) // 2
     pickup_us, half_us = first_note(windows)
     await reset(dut)
-    await press(dut, double_speed=1)
-    await Timer(windows[-1][3], unit="us")
+    edges = []
+    capture = cocotb.start_soon(record_pin(dut, edges))
+    onset_ps = await press(dut, double_speed=1, transpose=-12)
+    display = cocotb.start_soon(check_display(dut, onset_ps, windows))
+    await Timer(switch_us, unit="us")
+    # Keep start high. Preview +7 immediately, then show the still-sounding note.
+    await set_and_check_view(dut, 0x80 | pitch_switches(7) | 3, MAGNITUDE_SEGMENTS[7])
+    await set_and_check_view(dut, pitch_switches(7) | 3, SEGMENTS[windows[1][0][0]])
+    await Timer(onset_ps + rest_switch_us * PS_PER_US - get_sim_time(unit="ps"), unit="ps")
+    # A rest keeps audio low as the live display changes from 7 to C to blank.
+    await set_and_check_view(dut, 0x80 | pitch_switches(7) | 3, MAGNITUDE_SEGMENTS[7])
+    await set_and_check_view(dut, 0x80 | pitch_switches(12) | 3, MAGNITUDE_SEGMENTS[12])
+    await set_and_check_view(dut, pitch_switches(12) | 3, 0)
+    end_ps = onset_ps + windows[-1][3] * PS_PER_US
+    await Timer(end_ps - get_sim_time(unit="ps"), unit="ps")
     await Timer(250, unit="ns")
+    capture.cancel()
+    await display
+    check_score(dut, [(time - onset_ps, level) for time, level in edges], windows)
     await assert_quiet(dut, pickup_us + 2 * half_us + 5)
+
+
+@cocotb.test()
+async def all_pitch_switch_settings(dut):
+    for down in (0, 1):
+        for magnitude in range(16):
+            signed = min(magnitude, 12) * (-1 if down else 1)
+            windows = list(event_windows(read_score(signed), double_speed=1))
+            note, _, start_us, _ = next(w for w in windows if w[1] is not None)
+            _, half_us = first_note(windows)
+            await reset(dut)
+            # Drive the pins directly to cover negative zero and all six clamped codes.
+            switches = (down << 6) | (magnitude << 2)
+            await set_and_check_view(dut, 0x80 | switches, MAGNITUDE_SEGMENTS[min(magnitude, 12)])
+            assert int(dut.audio_pin.value) == 0
+            await FallingEdge(dut.clk)
+            dut.ui_in.value = switches | 3
+            edges = []
+            capture = cocotb.start_soon(record_pin(dut, edges))
+            await RisingEdge(dut.clk)
+            onset_ps = get_sim_time(unit="ps")
+            await Timer(start_us + 2 * half_us, unit="us")
+            await Timer(250, unit="ns")
+            capture.cancel()
+            compare_edges([(time - onset_ps, level) for time, level in edges],
+                          [((start_us + n * half_us) * PS_PER_US, level)
+                           for n, level in enumerate((1, 0, 1))])
+            assert int(dut.uo_out.value) & 0x7F == SEGMENTS[note[0]], (signed, note)
+    await FallingEdge(dut.clk)
+    dut.ui_in.value = 0xFF
+    dut.rst_n.value = 0
+    await RisingEdge(dut.clk)
+    await Timer(250, unit="ns")
+    assert int(dut.uo_out.value) == 0, "Reset must blank even the live magnitude display"

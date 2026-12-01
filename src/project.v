@@ -14,14 +14,18 @@ module tt_um_le_poisson_steve (
 );
 
   wire audio;
+  wire [6:0] segments;
   melody_core player (
       .clk(clk), .rst_n(rst_n), .ce(1'b1),
-      .start(ui_in[0]), .double_speed(ui_in[1]), .audio(audio)
+      .start(ui_in[0]), .double_speed(ui_in[1]),
+      .transpose_magnitude(ui_in[5:2]), .transpose_down(ui_in[6]),
+      .show_transpose(ui_in[7]),
+      .segments(segments), .audio(audio)
   );
 
-  assign uo_out  = {audio, 7'b0};
+  assign uo_out  = {audio, segments};
   assign uio_out = 8'b0;
   assign uio_oe  = 8'b0;
-  wire _unused = &{ena, ui_in[7:2], uio_in, 1'b0};
+  wire _unused = &{ena, uio_in, 1'b0};
 
 endmodule
