@@ -1,6 +1,6 @@
 ## How it works
 
-This one-bit melody player plays eight bars of the supplied lead for *Le Poisson Steve*. E4 begins on beat one of bar 1. Listen for a fresh D4 attack at the start of bar 5, immediately after the D4 at the end of bar 4. The eight bars last 16 seconds at 120 BPM or 8 seconds at double speed.
+This one-bit melody player plays eight bars of the supplied lead for *Le Poisson Steve*. E4 begins on beat one of bar 1. The D4 on the last half-beat of bar 4 ties into the first three and a half beats of bar 5. Listen for one continuous D4 followed by C4. At 120 BPM the D4 runs from 7.75 to 9.75 seconds after the cue. The eight bars last 16 seconds at 120 BPM or 8 seconds at double speed.
 
 The chip uses a single 1 MHz clock. Each event pairs a pitch or rest with a duration in sixteenth notes. The player selects a precomputed square-wave divider for the transposed pitch. Each sixteenth lasts 125 ms at normal speed or 62.5 ms at double speed. Rests hold the audio pin low. To edit the phrase, change `score/lead.txt` and run `python score/generate.py` from the repository root.
 

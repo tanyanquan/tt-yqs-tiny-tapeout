@@ -2,7 +2,7 @@
 `default_nettype none
 
 // Edit score/lead.txt and run python score/generate.py to refresh the table.
-// The event table selects a written pitch and a duration in sixteenths.
+// Each event holds a pitch and (sixteenth-note ticks minus one).
 // The tone table holds one precomputed divider and display glyph per reachable pitch.
 module melody_score (
     input  wire        clk,
@@ -13,64 +13,63 @@ module melody_score (
     input  wire        transpose_down,
     output wire        last_event,
     output wire        next_sounding,
-    output wire [3:0]  duration_ticks,
+    output wire [3:0]  ticks_minus_one,
     output wire [12:0] half_reload,
     output wire [6:0]  note_segments
 );
     // BEGIN generated score
-    localparam EVENT_COUNT = 38;
+    localparam EVENT_COUNT = 37;
     localparam INDEX_WIDTH = EVENT_COUNT > 1 ? $clog2(EVENT_COUNT) : 1;
     localparam PITCH_BITS = 6;
     function [PITCH_BITS+3:0] event_data;
         input [INDEX_WIDTH-1:0] address;
         case (address)
             // Bar 1
-             0: event_data = {6'd21, 4'd4};  // E4
-             1: event_data = {6'd12, 4'd4};  // G3
-             2: event_data = {6'd0, 4'd2};  // R
-             3: event_data = {6'd24, 4'd2};  // G4
-             4: event_data = {6'd21, 4'd3};  // E4
-             5: event_data = {6'd28, 4'd1};  // B4
+             0: event_data = {6'd21, 4'd3};  // E4, 4 ticks
+             1: event_data = {6'd12, 4'd3};  // G3, 4 ticks
+             2: event_data = {6'd0, 4'd1};  // R, 2 ticks
+             3: event_data = {6'd24, 4'd1};  // G4, 2 ticks
+             4: event_data = {6'd21, 4'd2};  // E4, 3 ticks
+             5: event_data = {6'd28, 4'd0};  // B4, 1 ticks
             // Bar 2
-             6: event_data = {6'd26, 4'd3};  // A4
-             7: event_data = {6'd24, 4'd1};  // G4
-             8: event_data = {6'd21, 4'd4};  // E4
-             9: event_data = {6'd12, 4'd2};  // G3
-            10: event_data = {6'd14, 4'd2};  // A3
-            11: event_data = {6'd17, 4'd2};  // C4
-            12: event_data = {6'd21, 4'd2};  // E4
+             6: event_data = {6'd26, 4'd2};  // A4, 3 ticks
+             7: event_data = {6'd24, 4'd0};  // G4, 1 ticks
+             8: event_data = {6'd21, 4'd3};  // E4, 4 ticks
+             9: event_data = {6'd12, 4'd1};  // G3, 2 ticks
+            10: event_data = {6'd14, 4'd1};  // A3, 2 ticks
+            11: event_data = {6'd17, 4'd1};  // C4, 2 ticks
+            12: event_data = {6'd21, 4'd1};  // E4, 2 ticks
             // Bar 3
-            13: event_data = {6'd0, 4'd10};  // R
-            14: event_data = {6'd36, 4'd2};  // G5
-            15: event_data = {6'd33, 4'd2};  // E5
-            16: event_data = {6'd34, 4'd2};  // F5
+            13: event_data = {6'd0, 4'd9};  // R, 10 ticks
+            14: event_data = {6'd36, 4'd1};  // G5, 2 ticks
+            15: event_data = {6'd33, 4'd1};  // E5, 2 ticks
+            16: event_data = {6'd34, 4'd1};  // F5, 2 ticks
             // Bar 4
-            17: event_data = {6'd0, 4'd8};  // R
-            18: event_data = {6'd12, 4'd2};  // G3
-            19: event_data = {6'd14, 4'd2};  // A3
-            20: event_data = {6'd21, 4'd2};  // E4
-            21: event_data = {6'd19, 4'd2};  // D4
+            17: event_data = {6'd0, 4'd7};  // R, 8 ticks
+            18: event_data = {6'd12, 4'd1};  // G3, 2 ticks
+            19: event_data = {6'd14, 4'd1};  // A3, 2 ticks
+            20: event_data = {6'd21, 4'd1};  // E4, 2 ticks
+            21: event_data = {6'd19, 4'd15};  // D4, 16 ticks
             // Bar 5
-            22: event_data = {6'd19, 4'd14};  // D4
-            23: event_data = {6'd17, 4'd2};  // C4
+            22: event_data = {6'd17, 4'd1};  // C4, 2 ticks
             // Bar 6
-            24: event_data = {6'd0, 4'd8};  // R
-            25: event_data = {6'd12, 4'd2};  // G3
-            26: event_data = {6'd14, 4'd2};  // A3
-            27: event_data = {6'd17, 4'd2};  // C4
-            28: event_data = {6'd21, 4'd2};  // E4
+            23: event_data = {6'd0, 4'd7};  // R, 8 ticks
+            24: event_data = {6'd12, 4'd1};  // G3, 2 ticks
+            25: event_data = {6'd14, 4'd1};  // A3, 2 ticks
+            26: event_data = {6'd17, 4'd1};  // C4, 2 ticks
+            27: event_data = {6'd21, 4'd1};  // E4, 2 ticks
             // Bar 7
-            29: event_data = {6'd0, 4'd10};  // R
-            30: event_data = {6'd24, 4'd2};  // G4
-            31: event_data = {6'd21, 4'd2};  // E4
-            32: event_data = {6'd19, 4'd2};  // D4
+            28: event_data = {6'd0, 4'd9};  // R, 10 ticks
+            29: event_data = {6'd24, 4'd1};  // G4, 2 ticks
+            30: event_data = {6'd21, 4'd1};  // E4, 2 ticks
+            31: event_data = {6'd19, 4'd1};  // D4, 2 ticks
             // Bar 8
-            33: event_data = {6'd0, 4'd8};  // R
-            34: event_data = {6'd12, 4'd2};  // G3
-            35: event_data = {6'd14, 4'd2};  // A3
-            36: event_data = {6'd17, 4'd2};  // C4
-            37: event_data = {6'd21, 4'd2};  // E4
-            default: event_data = 1;  // one-tick rest
+            32: event_data = {6'd0, 4'd7};  // R, 8 ticks
+            33: event_data = {6'd12, 4'd1};  // G3, 2 ticks
+            34: event_data = {6'd14, 4'd1};  // A3, 2 ticks
+            35: event_data = {6'd17, 4'd1};  // C4, 2 ticks
+            36: event_data = {6'd21, 4'd1};  // E4, 2 ticks
+            default: event_data = 0;  // one-tick rest
         endcase
     endfunction
 
@@ -136,7 +135,7 @@ module melody_score (
     reg [INDEX_WIDTH-1:0] index;
     assign last_event = index == 0;
     wire [PITCH_BITS-1:0] base_pitch;
-    assign {base_pitch, duration_ticks} = event_data(index);
+    assign {base_pitch, ticks_minus_one} = event_data(index);
     assign next_sounding = base_pitch != 0;
 
     reg [PITCH_BITS-1:0] pitch;

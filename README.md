@@ -8,7 +8,7 @@ The TTGF26d chip plays the supplied lead for **eight bars of *Le Poisson Steve**
 
 ## Replacing the score
 
-Each line of the score is one bar of 16 sixteenth-note ticks. For example, `E4:4` holds E4 for one beat and `R:2` rests for half a beat. Keep adjacent repeated notes as separate events when both have an attack, as with D4 across the bar 4–5 boundary. [Edit the score](score/lead.txt)
+Each line of the score is one bar of 16 sixteenth-note ticks. For example, `E4:4` holds E4 for one beat and `R:2` rests for half a beat. Prefix a continuation with `~` to tie it to the preceding note. Bar 4 ends with `D4:2` and bar 5 opens with `~D4:14`, giving one four-beat D4. Each sounding event can span up to 16 ticks, including ties. Unmarked repeats each have their own attack. [Edit the score](score/lead.txt)
 
 Regenerate the hardware table from the repository root.
 

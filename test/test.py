@@ -37,6 +37,9 @@ def read_score(transpose=0):
             note, ticks_text = token.split(":")
             ticks = int(ticks_text)
             assert ticks > 0, token
+            tied = note.startswith("~")
+            if tied:
+                note = note[1:]
             hz = None
             if note != "R":
                 match = re.fullmatch(r"([A-G])([#b]?)(-?\d+)", note)
@@ -46,6 +49,9 @@ def read_score(transpose=0):
                 midi += transpose
                 hz = 440 * 2 ** ((midi - 69) / 12)
                 note = f"{NOTE_NAMES[midi % 12]}{midi // 12 - 1}"
+            if tied:
+                assert hz is not None and events and events[-1][0] == note, f"Invalid tie {token}"
+                ticks += events.pop()[2]
             events.append((note, hz, ticks))
     assert sum(ticks for _, _, ticks in events) == 8 * 16, "Expected eight bars of 4/4"
     assert any(hz is not None for _, hz, _ in events), "Score has no sounding notes"
@@ -139,6 +145,23 @@ def compare_edges(edges, expected):
         )
 
 
+def check_d4_tie(dut, edges, double_speed):
+    # The supplied score starts D4 on tick 62, crosses bar five on tick 64,
+    # and plays C4 on tick 78. Check the physical edges without reading the ROM
+    # or score file: even if both accidentally lose the tie, this check fails.
+    tick_us = 62_500 if double_speed else 125_000
+    onset_us = 62 * tick_us
+    barline_ps = 64 * tick_us * PS_PER_US
+    half_us = 1703  # D4 at the 1 MHz demo clock.
+    periods = (2 * tick_us) // half_us
+    before = next(edge for edge in reversed(edges) if edge[0] < barline_ps)
+    after = next(edge for edge in edges if edge[0] >= barline_ps)
+    expected = [((onset_us + n * half_us) * PS_PER_US, 1 - n % 2) for n in (periods, periods + 1)]
+    compare_edges([before, after], expected)
+    dut._log.info("D4 pin edges around bar five: %.3f us -> %d, %.3f us -> %d",
+                  before[0] / PS_PER_US, before[1], after[0] / PS_PER_US, after[1])
+
+
 def check_score(dut, edges, windows):
     compare_edges(edges, expected_edges(windows))
 
@@ -230,6 +253,7 @@ async def play_score(dut, double_speed):
     assert int(dut.uo_out.value) == 0
     assert int(dut.uio_out.value) == int(dut.uio_oe.value) == 0
     relative = [(time - onset_ps, level) for time, level in edges]
+    check_d4_tie(dut, relative, double_speed)
     check_score(dut, relative, windows)
     if not double_speed:
         path = write_pin_wav(relative, duration_us)
@@ -272,7 +296,13 @@ async def held_cue_plays_once(dut):
     fifth = read_score(7)
     high = read_score(12)
     rest_index = next(i for i in range(3, len(low)) if low[i][1] is None)
-    windows = list(event_windows(low[:2] + fifth[2:rest_index] + high[rest_index:], double_speed=1))
+    # Change to -5 in the first half-beat of the tied D4. It is already
+    # sounding at +12 (D5), and the C4 after the tie must be the first G3.
+    down_five = read_score(-5)
+    following_c4_us = 78 * 62_500
+    c_index = next(i for i, w in enumerate(event_windows(high, 1)) if w[2] == following_c4_us)
+    windows = list(event_windows(low[:2] + fifth[2:rest_index] + high[rest_index:c_index] + down_five[c_index:],
+                                 double_speed=1))
     switch_us = (windows[1][2] + windows[1][3]) // 2
     rest_switch_us = (windows[rest_index][2] + windows[rest_index][3]) // 2
     pickup_us, half_us = first_note(windows)
@@ -290,6 +320,12 @@ async def held_cue_plays_once(dut):
     await set_and_check_view(dut, 0x80 | pitch_switches(7) | 3, MAGNITUDE_SEGMENTS[7])
     await set_and_check_view(dut, 0x80 | pitch_switches(12) | 3, MAGNITUDE_SEGMENTS[12])
     await set_and_check_view(dut, pitch_switches(12) | 3, 0)
+    await Timer(onset_ps + 63 * 62_500 * PS_PER_US - get_sim_time(unit="ps"), unit="ps")
+    await set_and_check_view(dut, 0x80 | pitch_switches(-5) | 3, MAGNITUDE_SEGMENTS[5])
+    await set_and_check_view(dut, pitch_switches(-5) | 3, SEGMENTS["D"])
+    await Timer(onset_ps + 64 * 62_500 * PS_PER_US - get_sim_time(unit="ps"), unit="ps")
+    await Timer(250, unit="ns")
+    assert int(dut.uo_out.value) & 0x7F == SEGMENTS["D"], "Tied D5 must continue across bar five"
     end_ps = onset_ps + windows[-1][3] * PS_PER_US
     await Timer(end_ps - get_sim_time(unit="ps"), unit="ps")
     await Timer(250, unit="ns")

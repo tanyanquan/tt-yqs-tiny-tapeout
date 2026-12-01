@@ -25,12 +25,12 @@ module melody_core (
     wire load_event = start_play || (event_end && !last_event);
     wire next_sounding;
     wire [12:0] half_reload;
-    wire [3:0] duration_ticks;
+    wire [3:0] ticks_minus_one;
     wire [6:0] note_segments;
     melody_score score (
         .clk(clk), .rst_n(rst_n), .ce(ce), .load_event(load_event),
         .transpose_magnitude(transpose_magnitude), .transpose_down(transpose_down),
-        .last_event(last_event), .next_sounding(next_sounding), .duration_ticks(duration_ticks),
+        .last_event(last_event), .next_sounding(next_sounding), .ticks_minus_one(ticks_minus_one),
         .half_reload(half_reload), .note_segments(note_segments)
     );
     // The preview reads the live switches even during a rest or before the cue.
@@ -79,7 +79,7 @@ module melody_core (
                 playing <= 1'b1;
                 sounding <= next_sounding;
                 tick_counter <= tick_reload;
-                ticks_left <= duration_ticks - 1'b1;
+                ticks_left <= ticks_minus_one;
                 half_counter <= 0;
                 audio <= next_sounding;
             end else if (event_end) begin

@@ -34,15 +34,24 @@ def generate():
     for bar, line in enumerate(SCORE.read_text(encoding="utf-8").splitlines(), start=1):
         total = 0
         for token in line.split():
-            event = re.fullmatch(r"(R|[A-G][#b]?[0-9]):([0-9]+)", token)
-            if not event or not 1 <= int(event[2]) <= 15:
-                raise ValueError(f"Bar {bar}: expected pitch and 1 to 15 ticks, got {token!r}")
-            pitch, ticks = event[1], int(event[2])
+            event = re.fullmatch(r"(~?)(R|[A-G][#b]?[0-9]):([0-9]+)", token)
+            if not event or not 1 <= int(event[3]) <= 16:
+                raise ValueError(f"Bar {bar}: expected pitch and 1 to 16 ticks, got {token!r}")
+            tie, pitch, tick_text = event.groups()
+            ticks = int(tick_text)
+            total += ticks  # Count the written duration in this bar, including continuations.
             midi = None if pitch == "R" else midi_note(pitch)
+            if tie:
+                if midi is None or not events or events[-1][2] != midi:
+                    raise ValueError(f"Bar {bar}: {token!r} must continue the preceding sounding pitch")
+                start_bar, start_pitch, _, previous_ticks = events[-1]
+                if previous_ticks + ticks > 16:
+                    raise ValueError(f"Bar {bar}: tied {start_pitch} exceeds the 16-tick hardware limit")
+                events[-1] = (start_bar, start_pitch, midi, previous_ticks + ticks)
+                continue
             if midi is not None:
                 pitches.update(range(midi - 12, midi + 13))
             events.append((bar, pitch, midi, ticks))
-            total += ticks
         if total != 16:
             raise ValueError(f"Bar {bar} has {total} ticks; expected 16 in 4/4")
     if not events:
@@ -57,7 +66,7 @@ def generate():
             rows.append(f"            // Bar {bar}")
             previous_bar = bar
         code = 0 if midi is None else midi - lowest
-        rows.append(f"            {index:2d}: event_data = {{{pitch_bits}'d{code}, 4'd{ticks}}};  // {pitch}")
+        rows.append(f"            {index:2d}: event_data = {{{pitch_bits}'d{code}, 4'd{ticks - 1}}};  // {pitch}, {ticks} ticks")
     tones = []
     for midi in sorted(pitches):
         name = NOTE_NAMES[midi % 12]
@@ -71,7 +80,7 @@ def generate():
         "        input [INDEX_WIDTH-1:0] address;",
         "        case (address)",
         *rows,
-        "            default: event_data = 1;  // one-tick rest",
+        "            default: event_data = 0;  // one-tick rest",
         "        endcase",
         "    endfunction",
         "",
