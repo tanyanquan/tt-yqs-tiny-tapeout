@@ -24,12 +24,16 @@ module flash_player (
     reg [4:0] bit_index;
     reg [31:0] shift;
     reg sampled_miso;
+    reg [5:0] steve_index;
+    wire [31:0] steve_record;
+    steve_rom steve (.index(steve_index), .record(steve_record));
 
-    // The shift register holds the outbound command, then the prefetched
-    // big-endian record. No address counter is needed during a song.
-    wire [2:0] next_letter = shift[31:29];
-    wire [12:0] next_period = shift[28:16];
-    wire [15:0] next_ms = shift[15:0];
+    // Both sources use the same note format. During playback, select_n stays
+    // high for the built-in score and low for the entire flash transaction.
+    wire [31:0] record = select_n ? steve_record : shift;
+    wire [2:0] next_letter = record[31:29];
+    wire [12:0] next_period = record[28:16];
+    wire [15:0] next_ms = record[15:0];
     wire stop_record = (next_ms == 16'd0) || (next_ms == 16'hffff) ||
                        ((next_letter != 0) && (next_period == 0));
     reg active_event;
@@ -58,11 +62,13 @@ module flash_player (
             shift <= 32'd0;
             sampled_miso <= 1'b0;
             fast <= 1'b0;
+            steve_index <= 6'd0;
         end else if (ce) begin
             previous_start <= start;
             if (cue) begin
-                state <= COMMAND;
-                select_n <= 1'b0;
+                state <= (song == 0) ? READY : COMMAND;
+                select_n <= (song == 0);
+                steve_index <= 6'd0;
                 shift <= {8'h03, song, 18'b0};
                 fast <= double_speed;
             end else if (shifting) begin
@@ -76,9 +82,15 @@ module flash_player (
                         state <= (state == COMMAND) ? RECEIVE : READY;
                 end
             end else if (take_record) begin
-                state <= stop_record ? IDLE : RECEIVE;
-                if (stop_record)
+                if (stop_record) begin
+                    state <= IDLE;
                     select_n <= 1'b1;
+                end else if (select_n) begin
+                    // The ROM presents the next note throughout this event.
+                    steve_index <= steve_index + 1'b1;
+                end else begin
+                    state <= RECEIVE;
+                end
             end
         end
     end

@@ -6,7 +6,7 @@ SIM ?= icarus
 FST ?= -fst
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = ../src
-PROJECT_SOURCES = project.v flash_player.v
+PROJECT_SOURCES = project.v flash_player.v steve_rom.v
 
 ifneq ($(GATES),yes)
 

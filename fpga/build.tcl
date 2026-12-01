@@ -26,7 +26,7 @@ if {$argc == 2} {
 }
 file mkdir $out
 create_project -in_memory -part $part
-read_verilog [list [file join $here ../src/flash_player.v] [file join $here arty_top.v]]
+read_verilog [list [file join $here ../src/steve_rom.v] [file join $here ../src/flash_player.v] [file join $here arty_top.v]]
 read_xdc [file join $here arty_a7.xdc]
 synth_design -top arty_top -part $part -generic USE_DIP_PMOD=$use_dip -generic MUSELAB_PMODS=$muselab
 opt_design

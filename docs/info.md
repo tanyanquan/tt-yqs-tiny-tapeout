@@ -1,8 +1,10 @@
 ## How it works
 
-This experimental one-tile design reads monophonic note events from a 16 MiB Winbond flash on the Tiny Tapeout QSPI Pmod. It uses the flash's standard single-bit SPI read command (0x03), a 24-bit byte address and a 500 kHz serial clock, derived from the 1 MHz project clock. The flash advances its own address. The chip prefetches each four-byte event while the preceding note plays and pauses the serial clock between fetches. It has no need to buffer a whole song. Both PSRAMs stay deselected.
+Song 0 is the complete eight-bar *Le Poisson Steve* lead. An on-chip ROM feeds the player directly, with flash chip-select high and the serial clock low throughout playback. The clock divider, note timer, display and speaker are shared with songs 1–63.
 
-The flash is divided into 64 slots of 256 KiB. Song N starts at byte address N × 262144. Each slot has room for 65,535 sounding or rest events and one end marker. The packer enforces that limit. The hardware follows the stream until a stop record, so a hand-built image must terminate every used slot.
+For songs 1–63, the player reads a 16 MiB Winbond flash on the optional Tiny Tapeout QSPI Pmod. It uses the standard single-bit SPI read command (0x03), a 24-bit byte address and a 500 kHz serial clock, derived from the 1 MHz project clock. The flash advances its own address. The chip prefetches each four-byte event while the preceding note plays and pauses the serial clock between fetches. Both PSRAMs stay deselected.
+
+Flash song N starts at byte address N × 262144 for N = 1 through 63. The first 256 KiB are reserved. Old flash images still work because every external song keeps its address. Each slot has room for 65,535 sounding or rest events and one end marker. The packer enforces that limit. The hardware follows the stream until a stop record, so a hand-built image must terminate every used slot.
 
 | Bits in the big-endian 32-bit record | Meaning |
 | --- | --- |
@@ -14,8 +16,8 @@ A sounding letter with half-period zero also ends playback. For example, the ope
 
 ## How to test
 
-1. Program the three-song image at offset 0 in the QSPI Pmod. See the project README for the packer and the Tiny Tapeout Flasher procedure.
-2. Plug the QSPI board into BIDIR. Use the audio Pmod on the dedicated output header or probe `uo_out[7]`.
+1. Leave BIDIR empty to test built-in Steve. For the two external demo songs, flash the library at offset 0 and plug the QSPI Pmod into BIDIR. See the project README for the packer and the Tiny Tapeout Flasher procedure.
+2. Connect the audio Pmod to the dedicated output header or probe `uo_out[7]`.
 3. Set the project clock to 1 MHz. Hold start low, apply active-low reset for at least one rising clock edge, then release reset. Allow the synchronizer to see the low cue before starting.
 4. Set `ui_in[7:2]` to a six-bit binary slot number and `ui_in[1]` to the desired speed. Hold them stable before and through the rising start cue on `ui_in[0]`. The chip latches both for this playback. Slot 0 begins on E4, shows E on the digit and plays for 16 seconds, or 8 seconds at double speed.
 5. Release start and raise it again after playback to replay. A cue held high through reset must first be released. An end marker silences the speaker and blanks the digit.

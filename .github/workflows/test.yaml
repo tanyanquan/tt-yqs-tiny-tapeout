@@ -23,6 +23,9 @@ jobs:
         shell: bash
         run: pip install -r test/requirements.txt
 
+      - name: Check the built-in score against its Verilog ROM
+        run: python score/generate_steve_rom.py --check
+
       - name: Build the QSPI demo library
         run: python score/pack.py -o build/songs.bin
 

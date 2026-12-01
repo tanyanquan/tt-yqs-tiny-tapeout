@@ -1,4 +1,4 @@
-# Simulate the flash-backed melody player
+# Simulate built-in Steve and the SPI song library
 
 From the repository root, run the following with Python 3.11, GNU Make and Icarus Verilog installed.
 
@@ -11,13 +11,13 @@ make -B SIM=icarus
 python -m cocotb_tools.check_results results.xml
 ```
 
-The testbench connects a software SPI NOR model to the eight Tiny Tapeout bidirectional pins. The model samples MOSI on rising SCK, drives MISO after falling SCK, accepts a 03h command and a 24-bit address, and returns bytes in sequential order. Unprogrammed bytes read as FFh. The tests check both PSRAM chip selects, /WP, /HOLD and the MISO output-enable mask while flash is selected.
+The tests exercise the chip through its Tiny Tapeout pins. Slot 0 plays all eight bars from the on-chip ROM with MISO floating at normal speed. It plays again at double speed with a different score deliberately stored at flash address zero. Both runs measure every sounding pitch, check letters and rests against `score/lead.txt`, verify the sustained D4 that crosses a bar line, and watch for any change on flash CS or SCK. The phrase lasts 16 seconds at normal speed and 8 seconds at double speed.
 
-The tests exercise three paths:
+For the external slots, the testbench supplies a mode-0 SPI NOR model. It samples MOSI on rising SCK, drives MISO after falling SCK, decodes a 03h command with a 24-bit address, and returns sequential bytes. Unprogrammed bytes read as FFh. The tests check both PSRAM chip selects, /WP, /HOLD and the MISO output-enable mask while flash is selected.
 
-- A hand-encoded song in slot 63 checks the read address FC0000h, note pitch, exact note and rest durations at both speeds, and replay after releasing the cue. Changing the selection or tempo during a performance must leave it intact.
-- Empty, erased and invalid records must end playback. Reset is exercised in the middle of the address and during a sounding note. The test also checks a cue held through reset and the released Pmod pins when the design is deselected.
-- The test runs the song packer, plays all eight bars of the resulting Steve image at double speed, checks the digit and rests against `score/lead.txt`, and measures the opening pitch of all three demo songs. The complete Steve phrase lasts eight seconds at double speed.
+- A hand-encoded song in slot 63 checks address FC0000h, note pitch, note and rest durations at both speeds, and replay after releasing the cue.
+- Empty, erased and invalid records end playback. Reset is exercised midway through an address and during a sounding note. The tests also cover start held through reset and release of the Pmod pins when the chip is deselected.
+- The bench plays an external test song, built-in Steve and a packed demo in succession, without resetting between sources. It measures the opening pitches of both external demos and checks the recorded SPI addresses. Changing song or speed switches after a cue must leave the current playback intact.
 
 To inspect the pins, open `gtkwave tb.fst tb.gtkw` from `test/`. The trace includes both Pmod directions and output enables. For the gate-level run, put the hardened functional netlist in `test/gate_level_netlist.v`, set `PDK_ROOT` to the directory containing `gf180mcuD/`, and run:
 

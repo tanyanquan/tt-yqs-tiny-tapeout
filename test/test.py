@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Pin-level tests of the Tiny Tapeout flash-backed melody player."""
+"""Pin-level tests of the built-in Steve score and the external SPI song library."""
 
 import subprocess
 import sys
@@ -195,48 +195,90 @@ async def erased_invalid_and_reset(dut):
     assert int(dut.uio_oe.value) == 0, "Inactive design must release the Pmod"
 
 
+async def forbid_flash_access(dut):
+    await ValueChange(dut.flash_control)
+    raise AssertionError(f"Flash CS/SCK changed during built-in playback: {dut.flash_control.value}")
+
+
+async def check_builtin_song(dut, fast):
+    assert str(dut.flash_control.value) == "10", "Flash must start deselected with SCK low"
+    bus_guard = cocotb.start_soon(forbid_flash_access(dut))
+    await start(dut, 0, fast)
+    onset = await audio_rise(dut)
+    # After the cue an unrelated switch setting must not change source or speed.
+    dut.ui_in.value = (63 << 2) | (int(not fast) << 1) | 1
+
+    # Derive event boundaries from the human-written score, independently of
+    # either ROM generator or flash packing. Coalesce the D4 across bars 4–5.
+    expected = []
+    for token in (SCORE_DIR / "lead.txt").read_text().split():
+        pitch, ticks = token.split(":")
+        if pitch.startswith("~"):
+            previous, previous_ticks = expected.pop()
+            assert previous == pitch[1:]
+            expected.append((previous, previous_ticks + int(ticks)))
+        else:
+            expected.append((pitch, int(ticks)))
+
+    elapsed_ns = 0
+    tick_ns = 62_500_000 if fast else 125_000_000
+    pitch_classes = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+    for pitch, ticks in expected:
+        begin = onset + elapsed_ns
+        await at_ns(begin + 500)
+        pins = int(dut.uo_out.value)
+        duration_ns = ticks * tick_ns
+        assert pins & 0x7F == SEGMENTS[pitch[0]], pitch
+        if pitch == "R":
+            assert pins == 0
+            final_audio = 0
+        else:
+            midi = 12 * (int(pitch[-1]) + 1) + pitch_classes[pitch[0]]
+            midi += {"": 0, "#": 1, "b": -1}[pitch[1:-1]]
+            half_ns = 1000 * round(500_000 / (440 * 2 ** ((midi - 69) / 12)))
+            assert pins & 0x80, f"{pitch} should start high"
+            await with_timeout(FallingEdge(dut.audio_pin), 10, "ms")
+            assert abs(int(get_sim_time(unit="ns")) - begin - half_ns) < 200, pitch
+            final_audio = 1 - ((duration_ns - 500) // half_ns) % 2
+        elapsed_ns += duration_ns
+        await at_ns(onset + elapsed_ns - 500)
+        assert int(dut.uo_out.value) == (final_audio << 7) | SEGMENTS[pitch[0]], pitch
+    assert elapsed_ns == (8 if fast else 16) * 1_000_000_000
+    await at_ns(onset + elapsed_ns + 500)
+    assert_quiet(dut)
+    bus_guard.cancel()
+
+
 @cocotb.test()
-async def packed_library_playback(dut):
-    """Run the real uploadable demo image, using the score as the musical reference."""
+async def builtin_steve_without_flash(dut):
+    # No model drives MISO. A missing peripheral must have no effect on slot 0.
+    dut.uio_in.value = "00000Z00"
+    await reset(dut)
+    await check_builtin_song(dut, fast=False)
+
+
+@cocotb.test()
+async def flash_to_builtin_and_back(dut):
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "songs.bin"
         subprocess.run([sys.executable, str(SCORE_DIR / "pack.py"), "-o", str(path)], check=True)
         memory = {i: byte for i, byte in enumerate(path.read_bytes()) if byte != 0xFF}
+    # Deliberately plant a different song at address zero. The built-in score
+    # must still win, even immediately after the flash has been used.
+    store(memory, 0, event("F", 716, 1) + bytes(4))
+    store(memory, 4, event("C", 200, 2) + bytes(4))
     dut.uio_in.value = MISO
     await reset(dut)
     flash = SerialNor(dut, memory)
     cocotb.start_soon(flash.run())
 
-    # Original 8 bars at double speed: check every glyph and rest just inside
-    # both ends of its interval, so flash reads cannot insert accumulated gaps.
-    await start(dut, 0, True)
+    await start(dut, 4)
     onset = await audio_rise(dut)
-    await check_pitch(dut, 1517)  # Opening E4 at 329.6 Hz.
-    tokens = (SCORE_DIR / "lead.txt").read_text().split()
-    expected = []
-    for token in tokens:
-        note, ticks = token.split(":")
-        if note.startswith("~"):
-            held, previous = expected.pop()
-            assert held == note[1:]
-            expected.append((held, previous + int(ticks)))
-        else:
-            expected.append((note, int(ticks)))
-    elapsed_ns = 0
-    for i, (note, ticks) in enumerate(expected):
-        end_ns = elapsed_ns + ticks * 62_500_000
-        for instant in ([elapsed_ns + 500, end_ns - 500] if i else [end_ns - 500]):
-            await at_ns(onset + instant)
-            pins = int(dut.uo_out.value)
-            assert pins & 0x7F == SEGMENTS[note[0]], (i, note, hex(pins))
-            if note == "R":
-                assert pins == 0
-        elapsed_ns = end_ns
-    assert elapsed_ns == 8_000_000_000
-    await at_ns(onset + elapsed_ns + 500)
+    await at_ns(onset + 2_000_300)
     assert_quiet(dut)
+    await check_builtin_song(dut, fast=True)
+    assert flash.addresses == [4 * SLOT_SIZE]
 
-    # Check the two other supplied songs at their real, independent pitches.
     for slot, letter, half_us in [(1, "D", 1703), (2, "G", 638)]:
         await start(dut, slot)
         await audio_rise(dut)
@@ -244,4 +286,4 @@ async def packed_library_playback(dut):
         assert int(dut.uo_out.value) & 0x7F == SEGMENTS[letter]
         await check_pitch(dut, half_us)
         await reset(dut)
-    assert flash.addresses == [0, SLOT_SIZE, 2*SLOT_SIZE]
+    assert flash.addresses == [4*SLOT_SIZE, SLOT_SIZE, 2*SLOT_SIZE]

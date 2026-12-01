@@ -1,5 +1,6 @@
 """Build a flash image for the experimental player. Positional scores occupy slots
-in order starting at zero. Use '-' in place of a score to leave that slot empty.
+in order starting at zero. Use '-' for the built-in slot zero and for any
+unused external slots.
 Each score has one 4/4 bar per line, e.g. 'E4:4 G4:4 A4:4 R:4'. A tick is a
 sixteenth note. Prefix a pitch with '~' to continue it across a bar line.
 """
@@ -13,7 +14,7 @@ from generate import NOTE_NAMES, half_reload, read_events
 SLOT_COUNT = 64
 SLOT_BYTES = 1 << 18
 SCORE_DIR = Path(__file__).resolve().parent
-DEMO_SCORES = [SCORE_DIR / name for name in ("lead.txt", "harbor_lights.txt", "bubble_trail.txt")]
+DEMO_SCORES = [None, SCORE_DIR / "harbor_lights.txt", SCORE_DIR / "bubble_trail.txt"]
 END = b"\x00" * 4
 
 
@@ -49,9 +50,11 @@ def encode_score(path, bpm):
 def build_image(paths, bpm=120):
     """Return packed bytes up to the last score. None denotes an erased slot."""
     if not 1 <= len(paths) <= SLOT_COUNT:
-        raise ValueError(f"specify 1 to {SLOT_COUNT} song slots")
+        raise ValueError(f"specify up to {SLOT_COUNT} slots, starting with '-' for built-in Steve")
+    if paths[0] is not None and paths[0].resolve() != SCORE_DIR / "lead.txt":
+        raise ValueError("slot 0 is on-chip Steve; use '-' before external scores or --slot N SCORE")
     image = bytearray()
-    for slot, path in enumerate(paths):
+    for slot, path in enumerate(paths[1:], start=1):
         if path is None:
             continue
         try:
@@ -62,28 +65,41 @@ def build_image(paths, bpm=120):
         image.extend(b"\xff" * (offset - len(image)))
         image.extend(data)
     if not image:
-        raise ValueError("provide at least one non-empty song")
+        raise ValueError("provide at least one external song in slots 1 through 63")
     return bytes(image)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scores", nargs="*", type=Path, metavar="SCORE",
-                        help="files in slot order; defaults to Steve and two original demo tunes")
+                        help="files in slot order, starting with '-' for built-in Steve")
     parser.add_argument("--bpm", type=int, default=120, help="quarter notes per minute (default 120)")
-    parser.add_argument("-o", "--output", type=Path, required=True, help="binary to flash at address 0")
+    parser.add_argument("--slot", type=int, metavar="N",
+                        help="produce a compact single-song update for slot N (1–63)")
+    parser.add_argument("-o", "--output", type=Path, required=True, help="output binary")
     args = parser.parse_args()
-    paths = [None if path == Path("-") else path for path in (args.scores or DEMO_SCORES)]
+    paths = [None if path == Path("-") else path for path in args.scores] or DEMO_SCORES
     try:
-        image = build_image(paths, args.bpm)
+        if args.slot is None:
+            image = build_image(paths, args.bpm)
+            entries = enumerate(paths[1:], start=1)
+            flash_offset = 0
+        else:
+            if not 1 <= args.slot < SLOT_COUNT:
+                raise ValueError("single-song updates use external slots 1 through 63")
+            if len(paths) != 1 or paths[0] is None:
+                raise ValueError("--slot requires exactly one score file")
+            image = encode_score(paths[0], args.bpm)
+            entries = [(args.slot, paths[0])]
+            flash_offset = args.slot * SLOT_BYTES
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_bytes(image)
     except (OSError, ValueError) as exc:
         parser.exit(1, f"{parser.prog}: {exc}\n")
-    for slot, path in enumerate(paths):
+    for slot, path in entries:
         if path is not None:
             print(f"slot {slot:2d}  0x{slot * SLOT_BYTES:06x}  {path.name}")
-    print(f"{args.output}: {len(image)} bytes")
+    print(f"{args.output}: {len(image)} bytes; program at decimal offset {flash_offset}")
 
 
 if __name__ == "__main__":

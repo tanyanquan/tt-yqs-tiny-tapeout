@@ -51,15 +51,43 @@ module check_arty_profile #(parameter PROFILE = 0) (
         .clk100(clk), .btn(btn), .sw(sw), .jb(jb),
         .ja7_audio(audio), .jc(jc), .jd(jd)
     );
+    reg flash_connected = 0, watch_empty_jd = 0;
     test_flash #(.SONG(SONG)) flash (
-        .cs_n(jd[0]), .sclk(jd[3]), .mosi(jd[1]), .miso(jd[2])
+        .cs_n(!flash_connected || jd[0]), .sclk(jd[3]), .mosi(jd[1]), .miso(jd[2])
     );
+    always @(jd) begin
+        if (watch_empty_jd && jd !== 8'b11110z01)
+            $fatal(1, "%m built-in song accessed the empty JD header");
+    end
 
     time note_start;
     initial begin
         #103;
         if (jd !== 8'b11110z01 || audio !== 0 || jc !== (MUSELAB ? 8'hff : 0))
             $fatal(1, "%m incorrect idle PMOD levels");
+        // All selector bits are zero. Leave JD MISO floating for the built-in cue.
+        watch_empty_jd = 1;
+        #10100000;
+        if (HAS_DIP) dip[0] = 1; else btn[0] = 1;
+        @(posedge audio);
+        note_start = $time;
+        #1;
+        if (jc !== (MUSELAB ? 8'h60 : 8'hf9) || jd !== 8'b11110z01)
+            $fatal(1, "%m expected Steve's opening E4 with JD unplugged");
+        @(negedge audio);
+        if ($time-note_start != 1517000)
+            $fatal(1, "%m wrong built-in E4 pitch on JA7");
+        #1;
+        if (jc !== (MUSELAB ? 8'h68 : 8'h79))
+            $fatal(1, "%m wrong built-in E4 display on JC");
+        btn = 4'b0010;
+        dip = 0;
+        #100;
+        if (audio !== 0 || jc !== (MUSELAB ? 8'hff : 0))
+            $fatal(1, "%m reset must silence the built-in song and blank the LEDs");
+        watch_empty_jd = 0;
+        flash_connected = 1;
+        btn = 0;
         sw = SONG[3:0];
         dip = {SONG, FAST, 1'b0};
         btn[2] = FAST;
@@ -98,11 +126,11 @@ module test_arty_pmods;
     check_arty_profile #(2) muselab(clk, done[2]);
     initial begin
         wait (&done);
-        $display("PASS: all Arty profiles read flash on JD and play through JA7 and JC");
+        $display("PASS: all Arty profiles play built-in Steve with JD unplugged and external songs from JD");
         $finish;
     end
     initial begin
-        #32000000;
-        $fatal(1, "Timed out waiting for SPI playback");
+        #55000000;
+        $fatal(1, "Timed out waiting for built-in or SPI playback");
     end
 endmodule
