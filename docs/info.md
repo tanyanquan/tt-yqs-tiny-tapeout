@@ -8,7 +8,7 @@ Flash song N starts at byte address N × 262144 for N = 1 through 63. The first 
 
 | Bits in the big-endian 32-bit record | Meaning |
 | --- | --- |
-| 31–29 | Letter for the display, with 0 for rest and 1 through 7 for A through G. Accidentals share the letter. |
+| 31–29 | Written note letter, with 0 for rest and 1 through 7 for A through G. For example, B-flat displays `b` and A-sharp displays `A` at the same pitch. |
 | 28–16 | Half-period in microseconds at 1 MHz. Sounding notes use 1–8191. A rest is encoded with 0. |
 | 15–0 | Duration of 1–65,534 ms at normal speed. A duration of 0 or 65,535 ends playback, including in erased slots. |
 
@@ -16,9 +16,9 @@ A sounding letter with half-period zero also ends playback. For example, the ope
 
 ## How to test
 
-1. Leave BIDIR empty to test built-in Steve. For the two external demo songs, flash the library at offset 0 and plug the QSPI Pmod into BIDIR. See the project README for the packer and the Tiny Tapeout Flasher procedure.
-2. Connect the audio Pmod to the dedicated output header or probe `uo_out[7]`.
-3. Set the project clock to 1 MHz. Hold start low, apply active-low reset for at least one rising clock edge, then release reset. Allow the synchronizer to see the low cue before starting.
+1. With power off, plug the Tiny Tapeout Audio Pmod into **OUTPUT**. Set its jumper to **Piezo** for the onboard sounder or **Phono** for the 3.5 mm jack. Built-in Steve plays with BIDIR empty.
+2. To play the external songs as well, fit the Tiny Tapeout QSPI Pmod directly into **BIDIR**. Program and verify the library at decimal offset 0 following the project README. Disconnect the flasher and return the board to playback mode, for example by cycling power. Leave all eight BIDIR pins as inputs on the demo board's RP2 (`uio_oe_pico = 0`) so the ASIC and flash control the bus. [Flash programming](https://tinytapeout.com/guides/configure-flash-qspi-pmod/) · [Demo-board controls](https://tinytapeout.com/guides/get-started-demoboard-etr/#uio_oe_pico)
+3. Select the project and set its clock to 1 MHz. Hold start low, apply active-low reset for at least one rising clock edge, then release reset. Allow the synchronizer to see the low cue before starting.
 4. Set `ui_in[7:2]` to a six-bit binary slot number and `ui_in[1]` to the desired speed. Hold them stable before and through the rising start cue on `ui_in[0]`. The chip latches both for this playback. Slot 0 begins on E4, shows E on the digit and plays for 16 seconds, or 8 seconds at double speed.
 5. Release start and raise it again after playback to replay. A cue held high through reset must first be released. An end marker silences the speaker and blanks the digit.
 
@@ -32,4 +32,6 @@ A sounding letter with half-period zero also ends playback. For example, the ope
 | Dedicated outputs 0–6 | Seven-segment A through G, active-high |
 | Dedicated output 7 | Square-wave audio |
 
-The sequencer issues reads only. The flash must be awake in standard SPI mode when playback starts. Program the Pmod separately using the Tiny Tapeout Flasher. Apply power before playback if the previous device left the memory in a different protocol mode. [Pmod schematic and signal table](https://github.com/mole99/qspi-pmod) · [Programming guide](https://tinytapeout.com/guides/configure-flash-qspi-pmod/)
+On the ETR demo board, OUTPUT J16 pin 10 carries `uo_out[7]` to the Audio Pmod's buffered input. The one-bit waveform toggles at the note frequency and feeds the Pmod's analog filter. Outputs 0–6 drive the note letter on the onboard digit. Its decimal point shares output 7 and can glow during tones. Both Pmods take 3.3 V and ground from their respective headers. [TT audio pinout](https://tinytapeout.com/specs/pinouts/#audio-output) · [Audio Pmod schematic](https://github.com/MichaelBell/tt-audio-pmod/blob/main/tt-audio-pmod.pdf) · [Demo-board design](https://github.com/TinyTapeout/tt-demo-pcb)
+
+The QSPI Pmod on BIDIR J15 uses the Winbond W25Q128JV flash. Its factory quad-enable setting supports the player's single-lane mode-0 read (`0x03`). MISO is an ASIC input, and the other seven BIDIR pins are ASIC outputs while the project is selected. The player holds both RAM selects high and issues only reads. [QSPI Pmod pinout](https://github.com/mole99/qspi-pmod#pinout) · [Winbond read command, section 8.2.6](https://www.mouser.com/datasheet/2/949/w25q128jv_revf_03272018_plus-1489608.pdf#page=29)

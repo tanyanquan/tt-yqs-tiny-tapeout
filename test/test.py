@@ -4,10 +4,11 @@
 import subprocess
 import sys
 import tempfile
+import wave
 from pathlib import Path
 
 import cocotb
-from cocotb.triggers import FallingEdge, RisingEdge, Timer, ValueChange, with_timeout
+from cocotb.triggers import ClockCycles, FallingEdge, RisingEdge, Timer, ValueChange, with_timeout
 from cocotb.utils import get_sim_time
 
 
@@ -15,10 +16,13 @@ SCORE_DIR = Path(__file__).resolve().parents[1] / "score"
 SEGMENTS = {"A": 0x77, "B": 0x7C, "C": 0x39, "D": 0x5E,
             "E": 0x79, "F": 0x71, "G": 0x3D, "R": 0}
 SLOT_SIZE = 1 << 18
+STEVE_WAV = Path("output/eight-bars.wav")
 FLASH_CS = 0x01
 MOSI = 0x02
 MISO = 0x04
 SCK = 0x08
+NS_PER_SECOND = 1_000_000_000
+SAMPLE_RATE = 48_000
 
 
 class SerialNor:
@@ -88,6 +92,9 @@ async def start(dut, slot, fast=False):
     await Timer(6, unit="us")
     await FallingEdge(dut.clk)
     dut.ui_in.value = controls | 1
+    # Two synchronizer stages, then the edge that latches the cue and switches.
+    await ClockCycles(dut.clk, 3)
+    return int(get_sim_time(unit="ns"))
 
 
 async def audio_rise(dut):
@@ -200,11 +207,46 @@ async def forbid_flash_access(dut):
     raise AssertionError(f"Flash CS/SCK changed during built-in playback: {dut.flash_control.value}")
 
 
+async def record_audio(dut, edges):
+    """Record the actual chip pin; no clock-rate or PCM-rate polling."""
+    edges.append((int(get_sim_time(unit="ns")), int(dut.audio_pin.value)))
+    while True:
+        await ValueChange(dut.audio_pin)
+        edges.append((int(get_sim_time(unit="ns")), int(dut.audio_pin.value)))
+
+
+def write_pin_wav(edges, onset_ns, duration_ns):
+    """Resample the measured pin by holding each level until the next edge."""
+    frame_count = duration_ns * SAMPLE_RATE // NS_PER_SECOND
+    pcm = bytearray()
+    level = 0
+    for time_ns, new_level in edges:
+        # An edge first affects the sample at or after its timestamp.
+        first_sample = ((time_ns - onset_ns) * SAMPLE_RATE + NS_PER_SECOND - 1) // NS_PER_SECOND
+        boundary = min(frame_count, max(0, first_sample))
+        pcm.extend(bytes([128 + 64 * level]) * (boundary - len(pcm)))
+        level = new_level
+    pcm.extend(bytes([128 + 64 * level]) * (frame_count - len(pcm)))
+    STEVE_WAV.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(STEVE_WAV), "wb") as stream:
+        stream.setparams((1, 1, SAMPLE_RATE, 0, "NONE", "not compressed"))
+        stream.writeframes(pcm)
+
+
+def written_midi(pitch):
+    pitch_classes = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+    return 12 * (int(pitch[-1]) + 1) + pitch_classes[pitch[0]] + {"": 0, "#": 1, "b": -1}[pitch[1:-1]]
+
+
 async def check_builtin_song(dut, fast):
     assert str(dut.flash_control.value) == "10", "Flash must start deselected with SCK low"
     bus_guard = cocotb.start_soon(forbid_flash_access(dut))
-    await start(dut, 0, fast)
-    onset = await audio_rise(dut)
+    edges = []
+    recorder = cocotb.start_soon(record_audio(dut, edges))
+    cue_ns = await start(dut, 0, fast)
+    # The ROM presents event 0 on the clock after the cue, even if it is a rest.
+    onset = cue_ns + 1_000
+    await FallingEdge(dut.clk)
     # After the cue an unrelated switch setting must not change source or speed.
     dut.ui_in.value = (63 << 2) | (int(not fast) << 1) | 1
 
@@ -215,14 +257,13 @@ async def check_builtin_song(dut, fast):
         pitch, ticks = token.split(":")
         if pitch.startswith("~"):
             previous, previous_ticks, ties = expected.pop()
-            assert previous == pitch[1:]
+            assert written_midi(previous) == written_midi(pitch[1:])
             expected.append((previous, previous_ticks + int(ticks), ties + [previous_ticks]))
         else:
             expected.append((pitch, int(ticks), []))
 
     elapsed_ns = 0
     tick_ns = 62_500_000 if fast else 125_000_000
-    pitch_classes = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
     for pitch, ticks, ties in expected:
         begin = onset + elapsed_ns
         await at_ns(begin + 500)
@@ -231,10 +272,10 @@ async def check_builtin_song(dut, fast):
         assert pins & 0x7F == SEGMENTS[pitch[0]], pitch
         if pitch == "R":
             assert pins == 0
+            rest_edge_count = len(edges)
             final_audio = 0
         else:
-            midi = 12 * (int(pitch[-1]) + 1) + pitch_classes[pitch[0]]
-            midi += {"": 0, "#": 1, "b": -1}[pitch[1:-1]]
+            midi = written_midi(pitch)
             half_ns = 1000 * round(500_000 / (440 * 2 ** ((midi - 69) / 12)))
             assert pins & 0x80, f"{pitch} should start high"
             await with_timeout(FallingEdge(dut.audio_pin), 10, "ms")
@@ -250,10 +291,16 @@ async def check_builtin_song(dut, fast):
         elapsed_ns += duration_ns
         await at_ns(onset + elapsed_ns - 500)
         assert int(dut.uo_out.value) == (final_audio << 7) | SEGMENTS[pitch[0]], pitch
+        if pitch == "R":
+            assert len(edges) == rest_edge_count, "Audio toggled during a rest"
     assert elapsed_ns == (8 if fast else 16) * 1_000_000_000
     await at_ns(onset + elapsed_ns + 500)
     assert_quiet(dut)
+    recorder.cancel()
     bus_guard.cancel()
+    if not fast:
+        write_pin_wav(edges, onset, elapsed_ns)
+        dut._log.info("Wrote %s from %d transitions on uo_out[7]", STEVE_WAV, len(edges) - 1)
 
 
 @cocotb.test()
@@ -261,7 +308,11 @@ async def builtin_steve_without_flash(dut):
     # No model drives MISO. A missing peripheral must have no effect on slot 0.
     dut.uio_in.value = "00000Z00"
     await reset(dut)
+    STEVE_WAV.unlink(missing_ok=True)
     await check_builtin_song(dut, fast=False)
+    with wave.open(str(STEVE_WAV), "rb") as wav:
+        assert (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) == (1, 1, 48_000)
+        assert wav.getnframes() == 768_000
 
 
 @cocotb.test()
@@ -294,3 +345,40 @@ async def flash_to_builtin_and_back(dut):
         await check_pitch(dut, half_us)
         await reset(dut)
     assert flash.addresses == [4*SLOT_SIZE, SLOT_SIZE, 2*SLOT_SIZE]
+
+
+@cocotb.test()
+async def flashed_pickup_and_enharmonic_notes(dut):
+    # Put the packer's actual slot bytes behind the SPI pins. Db4 and C#4
+    # sound identical, but the seven-segment digit follows the written letter.
+    with tempfile.TemporaryDirectory() as tmp:
+        score = Path(tmp) / "pickup.txt"
+        image = Path(tmp) / "slot3.bin"
+        score.write_text("R:1 Db4:7 C#4:8\n", encoding="ascii")
+        subprocess.run([sys.executable, str(SCORE_DIR / "pack.py"), "--slot", "3",
+                        "-o", str(image), str(score)], check=True)
+        memory = {}
+        store(memory, 3, image.read_bytes())
+
+    dut.uio_in.value = MISO
+    await reset(dut)
+    flash = SerialNor(dut, memory)
+    cocotb.start_soon(flash.run())
+    cue_ns = await start(dut, 3)
+    # The first event starts after shifting the 32-bit header and 32-bit record
+    # at 500 kHz, then installing that record on the following project clock.
+    first_event_ns = cue_ns + 129_000
+    assert int(dut.uo_out.value) == 0
+    await with_timeout(RisingEdge(dut.audio_pin), 126, "ms")
+    assert abs(int(get_sim_time(unit="ns")) - first_event_ns - 125_000_000) < 200
+    await Timer(200, unit="ns")
+    assert int(dut.uo_out.value) & 0x7F == SEGMENTS["D"]
+    await check_pitch(dut, 1804)
+    await at_ns(first_event_ns + 1_000_000_000 - 300)
+    assert int(dut.uo_out.value) & 0x7F == SEGMENTS["D"]
+    await at_ns(first_event_ns + 1_000_000_000 + 300)
+    assert int(dut.uo_out.value) & 0x7F == SEGMENTS["C"]
+    await check_pitch(dut, 1804)
+    await at_ns(first_event_ns + 2_000_000_000 + 300)
+    assert_quiet(dut)
+    assert flash.addresses == [3 * SLOT_SIZE]

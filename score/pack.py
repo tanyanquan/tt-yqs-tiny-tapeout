@@ -8,7 +8,7 @@ sixteenth note. Prefix a pitch with '~' to continue it across a bar line.
 import argparse
 from pathlib import Path
 
-from generate import NOTE_NAMES, half_reload, read_events
+from generate import half_reload, read_events
 
 
 SLOT_COUNT = 64
@@ -37,7 +37,7 @@ def encode_score(path, bpm):
             half_period = half_reload(midi) + 1
             if half_period > 8191:
                 raise ValueError(f"bar {bar}: {pitch} exceeds the 13-bit half-period range")
-            letter = "ABCDEFG".index(NOTE_NAMES[midi % 12][0]) + 1
+            letter = "ABCDEFG".index(pitch[0]) + 1
         word = (letter << 29) | (half_period << 16) | duration_ms
         data.extend(word.to_bytes(4, "big"))
         previous_ms = end_ms

@@ -2,6 +2,8 @@
 
 The chip plays the original eight bars of *Le Poisson Steve* from an on-chip ROM. Select song 0, leave the QSPI header empty and cue playback. Steve opens on E4 and plays for 16 seconds, or 8 seconds at double speed. The optional Tiny Tapeout QSPI Pmod adds 63 user-programmable songs. Both sources share the note-letter display and square-wave audio output.
 
+To hear the chip simulation, open `eight-bars.wav` in the **test-results** artifact of the **test** workflow. The WAV captures the dedicated audio output at normal speed. [Regenerate the WAV locally](test/README.md)
+
 ## Try the three-song library
 
 | Song number | Song | Storage | Normal duration |
