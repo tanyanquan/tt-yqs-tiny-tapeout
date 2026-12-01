@@ -54,13 +54,16 @@ module flash_player (
             select_n <= 1'b1;
             sclk <= 1'b0;
             previous_start <= 1'b1; // A cue held through reset must be released.
+            bit_index <= 5'd31;
+            shift <= 32'd0;
+            sampled_miso <= 1'b0;
+            fast <= 1'b0;
         end else if (ce) begin
             previous_start <= start;
             if (cue) begin
                 state <= COMMAND;
                 select_n <= 1'b0;
                 shift <= {8'h03, song, 18'b0};
-                bit_index <= 5'd31;
                 fast <= double_speed;
             end else if (shifting) begin
                 sclk <= !sclk;
@@ -87,6 +90,10 @@ module flash_player (
             active_event <= 1'b0;
             letter <= 0;
             audio <= 1'b0;
+            ms_left <= 16'd0;
+            us_left <= 10'd0;
+            half_period <= 13'd0;
+            half_left <= 13'd0;
         end else if (ce) begin
             if (take_record) begin
                 active_event <= !stop_record;
