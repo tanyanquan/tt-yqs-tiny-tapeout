@@ -25,7 +25,7 @@
       "gds": ["dir::../macros/ttgf_le_poisson_steve_art.gds"],
       "lef": ["dir::../macros/ttgf_le_poisson_steve_art.lef"],
       "instances": {
-        "fish_art": { "location": [28, 70], "orientation": "N" }
+        "fish_art": { "location": [183.48, 70], "orientation": "N" }
       }
     }
   },

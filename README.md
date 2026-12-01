@@ -20,7 +20,7 @@ The generator writes the Verilog score with precomputed pitch dividers. The test
 
 ## Silicon art
 
-A fish swimming toward an eighth note occupies a 27 × 18 µm macro on Metal4. Its lower-left corner is at (28, 70) µm in the tile. The [drawing script](macros/draw_fish.py) regenerates the GDS and the preview with `python-gdsii` and Pillow.
+A fish swimming toward an eighth note occupies a 27 × 18 µm macro on Metal4. Its lower-left corner is at (183.48, 70) µm in the tile, between two vertical power stripes. The [drawing script](macros/draw_fish.py) regenerates the GDS and the preview with `python-gdsii` and Pillow.
 
 ![Metal4 fish with feet swimming toward an eighth note](macros/fish.png)
 
