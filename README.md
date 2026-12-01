@@ -1,6 +1,6 @@
 # Le Poisson Steve on Tiny Tapeout
 
-The TTGF26d chip plays the supplied lead for **eight bars of *Le Poisson Steve***. In the original key the opening note is E4. The input switches transpose the melody in semitones up to an octave in either direction. The seven-segment digit can show the sounding note or the selected transposition magnitude. The phrase lasts 16 seconds at 120 BPM and 8 seconds at double speed in every key. The 1 MHz Tiny Tapeout wrapper drives the Audio Pmod on dedicated output 7. The Arty A7 wrapper runs the same core from its 100 MHz oscillator and drives JA1.
+The TTGF26d chip plays the supplied lead for **eight bars of *Le Poisson Steve***. In the original key the opening note is E4. The input switches transpose the melody in semitones up to an octave in either direction. The seven-segment digit can show the sounding note or the selected transposition magnitude. The phrase lasts 16 seconds at 120 BPM and 8 seconds at double speed in every key. The 1 MHz Tiny Tapeout wrapper drives the Audio Pmod on dedicated output 7. The Arty A7 wrapper runs the same core from its 100 MHz oscillator and drives the MuseLab speaker on physical JA7.
 
 - [Pinout, wiring and cue procedure](docs/info.md)
 - [Run cocotb and export the simulated audio pin to WAV](test/README.md)
@@ -17,6 +17,12 @@ python score/generate.py
 ```
 
 The generator writes the Verilog score with precomputed pitch dividers. The tests render the audio pin so you can audition a new score before connecting a Pmod. For the original A4, rest, A4, E5 test phrase, see the [bring-up milestone](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/tree/9fc1059).
+
+## Silicon art
+
+A fish swimming toward an eighth note occupies a 27 × 18 µm macro on Metal4. Its lower-left corner is at (183.48, 70) µm in the tile, between two vertical power stripes. The [drawing script](macros/draw_fish.py) regenerates the GDS and the preview with `python-gdsii` and Pillow.
+
+![Metal4 fish with feet swimming toward an eighth note](macros/fish.png)
 
 ## Workshop revision
 

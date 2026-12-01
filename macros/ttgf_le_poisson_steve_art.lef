@@ -1,0 +1,15 @@
+VERSION 5.8 ;
+BUSBITCHARS "[]" ;
+DIVIDERCHAR "/" ;
+MACRO ttgf_le_poisson_steve_art
+  CLASS BLOCK ;
+  FOREIGN ttgf_le_poisson_steve_art 0 0 ;
+  ORIGIN 0 0 ;
+  SIZE 27 BY 18 ;
+  SYMMETRY X Y ;
+  OBS
+    LAYER Metal4 ;
+      RECT 0 0 27 18 ;
+  END
+END ttgf_le_poisson_steve_art
+END LIBRARY

@@ -1,14 +1,24 @@
 `default_nettype none
-module arty_top (
+module arty_top #(
+    parameter USE_DIP_PMOD = 0,
+    parameter MUSELAB_PMODS = 0
+) (
     input  wire       clk100,
     input  wire [3:0] btn,
     input  wire [3:0] sw,
-    output wire [7:0] ja
+    input  wire [7:0] jb,
+    output wire       ja7_audio,
+    output wire [7:0] jc
 );
     // BTN1 starts asserted at configuration until two oscillator edges pass.
     (* ASYNC_REG = "TRUE" *) reg [3:0] btn_meta = 4'b0010, btn_sync = 4'b0010;
     (* ASYNC_REG = "TRUE" *) reg [3:0] sw_meta = 4'b0000, sw_sync = 4'b0000;
+    (* ASYNC_REG = "TRUE" *) reg [7:0] dip_meta = 0, dip_sync = 0;
+    // MuseLab S1-S4 occupy JB7-JB10 and S5-S8 occupy JB1-JB4.
+    wire [7:0] dip_inputs = MUSELAB_PMODS ? {jb[3:0], jb[7:4]} : jb;
     always @(posedge clk100) begin
+        dip_meta <= dip_inputs;
+        dip_sync <= dip_meta;
         btn_meta <= btn;
         btn_sync <= btn_meta;
         sw_meta  <= sw;
@@ -25,7 +35,8 @@ module arty_top (
             clock_count <= clock_count + 1'b1;
     end
 
-    wire [2:0] controls = {btn_sync[3], btn_sync[2], btn_sync[0]};
+    wire cue = USE_DIP_PMOD ? dip_sync[0] : btn_sync[0];
+    wire [2:0] controls = {btn_sync[3], btn_sync[2], cue};
     wire [2:0] pressed;
     genvar i;
     generate for (i = 0; i < 3; i = i + 1) begin : debounce
@@ -65,12 +76,19 @@ module arty_top (
         end
     end
 
+    wire [6:0] segments;
+    wire [7:0] led_on = {ja7_audio, segments};
+    // MuseLab D0-D3 occupy JC7-JC10. All eight LEDs light on a low pin.
+    assign jc = MUSELAB_PMODS ? ~{led_on[3:0], led_on[7:4]} : led_on;
+
     melody_core player (
         .clk(clk100), .rst_n(rst_n), .ce(ce),
-        .start(pressed[0]), .double_speed(sw_sync[0]),
-        .transpose_magnitude(magnitude), .transpose_down(down),
-        .show_transpose(sw_sync[1]),
-        .audio(ja[0]), .segments(ja[7:1])
+        .start(pressed[0]),
+        .double_speed(USE_DIP_PMOD ? dip_sync[1] : sw_sync[0]),
+        .transpose_magnitude(USE_DIP_PMOD ? dip_sync[5:2] : magnitude),
+        .transpose_down(USE_DIP_PMOD ? dip_sync[6] : down),
+        .show_transpose(USE_DIP_PMOD ? dip_sync[7] : sw_sync[1]),
+        .audio(ja7_audio), .segments(segments)
     );
 endmodule
 `default_nettype wire

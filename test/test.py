@@ -7,11 +7,12 @@ import re
 import wave
 
 import cocotb
-from cocotb.triggers import FallingEdge, RisingEdge, Timer, ValueChange
+from cocotb.triggers import ClockCycles, FallingEdge, RisingEdge, Timer, ValueChange
 from cocotb.utils import get_sim_time
 
 
 CLOCK_HZ = 1_000_000
+CUE_SYNC_CYCLES = 2
 SAMPLE_HZ = 48_000
 PS_PER_US = 1_000_000
 PS_PER_S = 1_000_000_000_000
@@ -116,7 +117,7 @@ async def set_and_check_view(dut, controls, expected):
 async def press(dut, double_speed, transpose=0):
     await FallingEdge(dut.clk)
     dut.ui_in.value = pitch_switches(transpose) | (double_speed << 1) | 1
-    await RisingEdge(dut.clk)
+    await ClockCycles(dut.clk, 1 + CUE_SYNC_CYCLES)
     return get_sim_time(unit="ps")
 
 
@@ -206,11 +207,13 @@ async def assert_quiet(dut, duration_us):
     assert not edges, "Unexpected audio edge in idle"
 
 
-async def check_replay_and_reset(dut, double_speed, end_ps, windows):
+async def check_replay_and_reset(dut, end_ps, windows):
     pickup_us, half_us = first_note(windows)
     edges = []
     capture = cocotb.start_soon(record_pin(dut, edges))
-    onset_ps = await press(dut, double_speed)
+    # The synchronized second cue arrives on the first idle edge.
+    await RisingEdge(dut.clk)
+    onset_ps = get_sim_time(unit="ps")
     assert onset_ps == end_ps + PS_PER_US   # First clock after the last busy clock.
     await Timer(pickup_us + 2 * half_us, unit="us")
     await Timer(250, unit="ns")
@@ -242,9 +245,13 @@ async def play_score(dut, double_speed):
     display = cocotb.start_soon(check_display(dut, onset_ps, windows))
     await FallingEdge(dut.clk)
     dut.ui_in.value = ((1 - double_speed) << 1) | 1   # Change speed during playback.
-    await Timer(duration_us - 1, unit="us")
-    dut.ui_in.value = (1 - double_speed) << 1         # Release for the last busy clock.
+    # Send the raw release/replay two edges ahead of the intended core edges.
+    await Timer(duration_us - 1 - CUE_SYNC_CYCLES, unit="us")
+    dut.ui_in.value = (1 - double_speed) << 1
     await RisingEdge(dut.clk)
+    await FallingEdge(dut.clk)
+    dut.ui_in.value = (double_speed << 1) | 1
+    await ClockCycles(dut.clk, CUE_SYNC_CYCLES)
     end_ps = get_sim_time(unit="ps")
     assert end_ps == onset_ps + duration_us * PS_PER_US
     await Timer(250, unit="ns")
@@ -258,7 +265,32 @@ async def play_score(dut, double_speed):
     if not double_speed:
         path = write_pin_wav(relative, duration_us)
         dut._log.info("Wrote normal-speed uo_out[7] capture to %s", path)
-    await check_replay_and_reset(dut, double_speed, end_ps, windows)
+    await check_replay_and_reset(dut, end_ps, windows)
+
+
+@cocotb.test()
+async def start_held_on_single_reset_clock(dut):
+    await reset(dut)
+    # A cue which arrives with reset must not emerge later from the pipeline.
+    dut.ui_in.value = 1
+    dut.rst_n.value = 0
+    await FallingEdge(dut.clk)
+    dut.rst_n.value = 1
+    await assert_quiet(dut, 5)
+
+    # One clock sampling low rearms the cue. The third edge sampling a
+    # subsequently held high starts the opening note.
+    await FallingEdge(dut.clk)
+    dut.ui_in.value = 0
+    await FallingEdge(dut.clk)
+    dut.ui_in.value = 1
+    for _ in range(CUE_SYNC_CYCLES):
+        await RisingEdge(dut.clk)
+        await Timer(250, unit="ns")
+        assert int(dut.uo_out.value) == 0
+    await RisingEdge(dut.clk)
+    await Timer(250, unit="ns")
+    assert int(dut.uo_out.value) == (0x80 | SEGMENTS["E"])
 
 
 @cocotb.test()
@@ -275,9 +307,9 @@ async def reject_start_on_last_clock(dut, double_speed):
     display = cocotb.start_soon(check_display(dut, onset_ps, windows))
     await FallingEdge(dut.clk)
     dut.ui_in.value = controls
-    await Timer(windows[-1][3] - 1, unit="us")
+    await Timer(windows[-1][3] - 1 - CUE_SYNC_CYCLES, unit="us")
     dut.ui_in.value = controls | 1
-    await RisingEdge(dut.clk)           # Last busy clock.
+    await ClockCycles(dut.clk, 1 + CUE_SYNC_CYCLES)  # Last busy clock.
     await Timer(250, unit="ns")
     capture.cancel()
     await display
@@ -352,7 +384,7 @@ async def all_pitch_switch_settings(dut):
             dut.ui_in.value = switches | 3
             edges = []
             capture = cocotb.start_soon(record_pin(dut, edges))
-            await RisingEdge(dut.clk)
+            await ClockCycles(dut.clk, 1 + CUE_SYNC_CYCLES)
             onset_ps = get_sim_time(unit="ps")
             await Timer(start_us + 2 * half_us, unit="us")
             await Timer(250, unit="ns")
