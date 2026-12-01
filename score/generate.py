@@ -28,10 +28,9 @@ def half_reload(midi):
     return reload_value
 
 
-def generate():
+def read_events(path, max_tied_ticks=None):
     events = []
-    pitches = set()
-    for bar, line in enumerate(SCORE.read_text(encoding="utf-8").splitlines(), start=1):
+    for bar, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
         total = 0
         for token in line.split():
             event = re.fullmatch(r"(~?)(R|[A-G][#b]?[0-9]):([0-9]+)", token)
@@ -45,17 +44,24 @@ def generate():
                 if midi is None or not events or events[-1][2] != midi:
                     raise ValueError(f"Bar {bar}: {token!r} must continue the preceding sounding pitch")
                 start_bar, start_pitch, _, previous_ticks = events[-1]
-                if previous_ticks + ticks > 16:
-                    raise ValueError(f"Bar {bar}: tied {start_pitch} exceeds the 16-tick hardware limit")
+                if max_tied_ticks is not None and previous_ticks + ticks > max_tied_ticks:
+                    raise ValueError(f"Bar {bar}: tied {start_pitch} exceeds {max_tied_ticks} ticks")
                 events[-1] = (start_bar, start_pitch, midi, previous_ticks + ticks)
                 continue
-            if midi is not None:
-                pitches.update(range(midi - 12, midi + 13))
             events.append((bar, pitch, midi, ticks))
         if total != 16:
             raise ValueError(f"Bar {bar} has {total} ticks; expected 16 in 4/4")
     if not events:
         raise ValueError("Empty score")
+    return events
+
+
+def generate():
+    events = read_events(SCORE, max_tied_ticks=16)
+    pitches = set()
+    for _, _, midi, _ in events:
+        if midi is not None:
+            pitches.update(range(midi - 12, midi + 13))
     lowest = min(pitches, default=0)
     # The twelve-note margin below every written note also leaves base code 0 free for rests.
     pitch_bits = max(5, (max(pitches, default=0) - lowest).bit_length())

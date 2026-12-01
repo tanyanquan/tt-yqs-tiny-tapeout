@@ -10,7 +10,7 @@ module tb ();
   // of interest. The free-running clock advances in the simulator.
   initial begin
     $dumpfile("tb.fst");
-    $dumpvars(0, tb.rst_n, tb.ui_in, tb.uo_out, tb.uio_oe, tb.uio_out);
+    $dumpvars(0, tb.rst_n, tb.ui_in, tb.uo_out, tb.uio_oe, tb.uio_out, tb.uio_in);
   end
 
   // Wire up the inputs and outputs:

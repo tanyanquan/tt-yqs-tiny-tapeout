@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: Apache-2.0
+`default_nettype none
+
+// Each ce is one microsecond. The flash uses mode 0 with a 500 kHz serial
+// clock. Its continuous 03h read may pause with SCLK low between records.
+module flash_player (
+    input  wire       clk,
+    input  wire       rst_n,
+    input  wire       ce,
+    input  wire       start,
+    input  wire [5:0] song,
+    input  wire       double_speed,
+    input  wire       miso,
+    output wire       cs_n,
+    output reg        sclk,
+    output wire       mosi,
+    output reg        audio,
+    output reg  [6:0] segments
+);
+    localparam IDLE = 2'd0, COMMAND = 2'd1, RECEIVE = 2'd2, READY = 2'd3;
+    reg [1:0] state;
+    reg previous_start, fast;
+    reg [4:0] bit_index;
+    reg [31:0] shift;
+    reg sampled_miso;
+
+    // The shift register holds the outbound command, then the prefetched
+    // big-endian record. No address counter is needed during a song.
+    wire [2:0] next_letter = shift[31:29];
+    wire [12:0] next_period = shift[28:16];
+    wire [15:0] next_ms = shift[15:0];
+    wire stop_record = (next_ms == 16'd0) || (next_ms == 16'hffff) ||
+                       ((next_letter != 0) && (next_period == 0));
+    reg active_event;
+    reg [15:0] ms_left;
+    reg [9:0] us_left;
+    reg [12:0] half_period, half_left;
+    reg [2:0] letter;
+    wire event_ends = (us_left == 0) && (ms_left == 16'd1);
+    wire take_record = (state == READY) && (!active_event || event_ends);
+    wire cue = (state == IDLE) && start && !previous_start;
+    wire shifting = (state == COMMAND) || (state == RECEIVE);
+    wire [9:0] ms_reload = fast ? 10'd499 : 10'd999;
+
+    assign cs_n = !rst_n || (state == IDLE);
+    assign mosi = (state == COMMAND) && shift[31];
+
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            state <= IDLE;
+            sclk <= 1'b0;
+            previous_start <= 1'b1; // A cue held through reset must be released.
+        end else if (ce) begin
+            previous_start <= start;
+            if (cue) begin
+                state <= COMMAND;
+                shift <= {8'h03, song, 18'b0};
+                bit_index <= 5'd31;
+                fast <= double_speed;
+            end else if (shifting) begin
+                sclk <= !sclk;
+                if (!sclk) begin
+                    sampled_miso <= miso; // Rising edge.
+                end else begin
+                    shift <= {shift[30:0], sampled_miso}; // Change MOSI on falling edge.
+                    bit_index <= bit_index - 1'b1; // Wrap to 31 for the next word.
+                    if (bit_index == 0)
+                        state <= (state == COMMAND) ? RECEIVE : READY;
+                end
+            end else if (take_record) begin
+                state <= stop_record ? IDLE : RECEIVE;
+            end
+        end
+    end
+
+    // Prefetch takes 64 us; the shortest allowed event is 500 us. Installing
+    // the next record on the final tick keeps SPI timing out of musical time.
+    always @(posedge clk) begin
+        if (!rst_n) begin
+            active_event <= 1'b0;
+            letter <= 0;
+            audio <= 1'b0;
+        end else if (ce) begin
+            if (take_record) begin
+                active_event <= !stop_record;
+                letter <= stop_record ? 3'd0 : next_letter;
+                audio <= !stop_record && (next_letter != 0);
+                half_period <= next_period;
+                half_left <= next_period;
+                ms_left <= next_ms;
+                us_left <= ms_reload;
+            end else if (active_event) begin
+                if (us_left == 0) begin
+                    us_left <= ms_reload;
+                    ms_left <= ms_left - 1'b1;
+                end else begin
+                    us_left <= us_left - 1'b1;
+                end
+                if (letter != 0) begin
+                    if (half_left == 13'd1) begin
+                        half_left <= half_period;
+                        audio <= !audio;
+                    end else begin
+                        half_left <= half_left - 1'b1;
+                    end
+                end
+            end
+        end
+    end
+
+    always @* begin
+        case (letter)
+            3'd1: segments = 7'h77; // A
+            3'd2: segments = 7'h7c; // b
+            3'd3: segments = 7'h39; // C
+            3'd4: segments = 7'h5e; // d
+            3'd5: segments = 7'h79; // E
+            3'd6: segments = 7'h71; // F
+            3'd7: segments = 7'h3d; // G
+            default: segments = 7'h00; // Rest or idle.
+        endcase
+    end
+endmodule
+`default_nettype wire

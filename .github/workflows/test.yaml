@@ -23,6 +23,16 @@ jobs:
         shell: bash
         run: pip install -r test/requirements.txt
 
+      - name: Build the QSPI demo library
+        run: python score/pack.py -o build/songs.bin
+
+      - name: Upload the flash image
+        uses: actions/upload-artifact@v7
+        with:
+          name: qspi-song-library
+          path: build/songs.bin
+          if-no-files-found: error
+
       - name: Run tests
         run: |
           cd test

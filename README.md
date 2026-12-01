@@ -1,33 +1,37 @@
-# Le Poisson Steve on Tiny Tapeout
+# Le Poisson Steve flash song library
 
-The TTGF26d chip plays the supplied lead for **eight bars of *Le Poisson Steve***. In the original key the opening note is E4. The input switches transpose the melody in semitones up to an octave in either direction. The seven-segment digit can show the sounding note or the selected transposition magnitude. The phrase lasts 16 seconds at 120 BPM and 8 seconds at double speed in every key. The 1 MHz Tiny Tapeout wrapper drives the Audio Pmod on dedicated output 7. The Arty A7 wrapper runs the same core from its 100 MHz oscillator and drives the MuseLab speaker on physical JA7.
+This experimental TTGF26d design plays any of 64 monophonic songs from a Tiny Tapeout QSPI Pmod. Reprogram the flash to change the music. The original eight bars of *Le Poisson Steve* occupy slot 0 and play in 16 seconds at normal speed. The chip keeps double speed, the note-letter display, one-bit speaker output and the Metal4 fish. Six former transpose/display inputs now select a song. Each score specifies its pitches and tempo before programming.
 
-- [Pinout, wiring and cue procedure](docs/info.md)
-- [Run cocotb and export the simulated audio pin to WAV](test/README.md)
-- [Build and listen on an Arty A7](fpga/README.md)
+## Try the three-song library
 
-## Replacing the score
+| Song number | Song | Normal duration | First letter |
+| --- | --- | --- | --- |
+| 0 | Le Poisson Steve | 16 s | E |
+| 1 | Harbor Lights | 8 s | D |
+| 2 | Bubble Trail | 4 s | G |
 
-Each line of the score is one bar of 16 sixteenth-note ticks. For example, `E4:4` holds E4 for one beat and `R:2` rests for half a beat. Prefix a continuation with `~` to tie it to the preceding note. Bar 4 ends with `D4:2` and bar 5 opens with `~D4:14`, giving one four-beat D4. Each sounding event can span up to 16 ticks, including ties. Unmarked repeats each have their own attack. [Edit the score](score/lead.txt)
-
-Regenerate the hardware table from the repository root.
+Run the packer with Python 3 or download the `qspi-song-library` artifact from the branch's **test** workflow and unzip it.
 
 ```sh
-python score/generate.py
+python3 score/pack.py -o build/songs.bin
 ```
 
-The generator writes the Verilog score with precomputed pitch dividers. The tests render the audio pin so you can audition a new score before connecting a Pmod. For the original A4, rest, A4, E5 test phrase, see the [bring-up milestone](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/tree/9fc1059).
+1. Plug the memory Pmod into **BIDIR** on a Tiny Tapeout demo board. Use the Tiny Tapeout Flasher to program and verify `songs.bin` at decimal offset **0**. This replaces the contents of the affected flash sectors. A shorter image preserves previously programmed slots beyond its end. [Official flash programming guide](https://tinytapeout.com/guides/configure-flash-qspi-pmod/)
+2. For playback, select the experimental design, run the project clock at **1 MHz**, and pulse reset with start low. Set `ui[7:2]` to the song number and `ui[1]` to 0 for normal tempo or 1 for double. Raise `ui[0]` to play. A second cue during playback is ignored. Reset stops playback.
+3. Connect the audio Pmod to the output header. The display shows the current note letter and blanks during rests. An erased slot stays silent. The Arty A7 prototype uses the same flash image and adds the QSPI board on JD. [Arty build and pinout](fpga/README.md)
+
+## Add a song
+
+Give each song a text file with one 4/4 bar per line. A bar totals 16 ticks. `E4:4` holds E for a quarter note, `R:2` inserts an eighth rest, and `~D4:14` ties D into the next bar. Specify files in slot order, inserting `-` for an empty intermediate slot. For example, this puts Steve in slot 0 and Harbor Lights in slot 2 at 100 BPM.
+
+```sh
+python3 score/pack.py --bpm 100 -o build/my-library.bin score/lead.txt - score/harbor_lights.txt
+```
+
+For a single-slot update, pack one score at its own BPM and program that small file at decimal offset `song_number × 262144`. For example, slot 1 starts at 262144. This also lets different songs have different tempos. Tune names and authoring data stay on the host. [Pinout and binary format](docs/info.md) · [Simulation](test/README.md)
 
 ## Silicon art
 
-A fish swimming toward an eighth note occupies a 27 × 18 µm macro on Metal4. Its lower-left corner is at (183.48, 70) µm in the tile, between two vertical power stripes. The [drawing script](macros/draw_fish.py) regenerates the GDS and the preview with `python-gdsii` and Pillow.
+A 27 × 18 µm fish swimming toward an eighth note sits between two vertical power stripes on Metal4. [Artwork generator](macros/draw_fish.py)
 
 ![Metal4 fish with feet swimming toward an eighth note](macros/fish.png)
-
-## Workshop revision
-
-The GDS workflow hardens one GF180 tile at the 1 MHz demo clock period, runs precheck and exercises the routed netlist. The docs workflow builds the project datasheet. The default branch also publishes the layout viewer.
-
-Before submitting project **#6783**, check that the intended commit has passing GDS and docs runs. Compare the portal's repository URL to the Verilog repository and use **Change** if the URLs differ. Select **Submit a new revision** and verify the commit. Repeat the GDS, timing, pin tests and listening check whenever the score changes.
-
-[Verilog project and Actions guide](https://tinytapeout.com/guides/advanced-workshop/create-gds-from-vga-playground/) · [Changing a submitted repository](https://tinytapeout.com/guides/change-project-repo/)

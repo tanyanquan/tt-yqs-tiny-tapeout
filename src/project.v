@@ -27,17 +27,18 @@ module tt_um_le_poisson_steve (
 
   (* keep *) ttgf_le_poisson_steve_art fish_art ();
 
-  melody_core player (
+  wire flash_cs_n, flash_clk, flash_mosi;
+  flash_player player (
       .clk(clk), .rst_n(rst_n), .ce(1'b1),
-      .start(start_sync), .double_speed(ui_in[1]),
-      .transpose_magnitude(ui_in[5:2]), .transpose_down(ui_in[6]),
-      .show_transpose(ui_in[7]),
+      .start(start_sync), .song(ui_in[7:2]), .double_speed(ui_in[1]),
+      .cs_n(flash_cs_n), .sclk(flash_clk), .mosi(flash_mosi), .miso(uio_in[2]),
       .segments(segments), .audio(audio)
   );
 
   assign uo_out  = {audio, segments};
-  assign uio_out = 8'b0;
-  assign uio_oe  = 8'b0;
-  wire _unused = &{ena, uio_in, 1'b0};
+  // Both PSRAMs are deselected. Drive flash /WP and /HOLD high for standard SPI.
+  assign uio_out = {4'hf, flash_clk, 1'b0, flash_mosi, flash_cs_n};
+  assign uio_oe  = ena ? 8'hfb : 8'h00;
+  wire _unused = &{uio_in[7:3], uio_in[1:0], 1'b0};
 
 endmodule

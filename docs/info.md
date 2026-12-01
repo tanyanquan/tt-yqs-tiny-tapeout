@@ -1,21 +1,33 @@
 ## How it works
 
-This one-bit melody player plays eight bars of the supplied lead for *Le Poisson Steve*. E4 begins on beat one of bar 1. The D4 on the last half-beat of bar 4 ties into the first three and a half beats of bar 5. Listen for one continuous D4 followed by C4. At 120 BPM the D4 runs from 7.75 to 9.75 seconds after the cue. The eight bars last 16 seconds at 120 BPM or 8 seconds at double speed.
+This experimental one-tile design reads monophonic note events from a 16 MiB Winbond flash on the Tiny Tapeout QSPI Pmod. It uses the flash's standard single-bit SPI read command (0x03), a 24-bit byte address and a 500 kHz serial clock, derived from the 1 MHz project clock. The flash advances its own address. The chip prefetches each four-byte event while the preceding note plays and pauses the serial clock between fetches. It has no need to buffer a whole song. Both PSRAMs stay deselected.
 
-The chip uses a single 1 MHz clock. Each event pairs a pitch or rest with a duration in sixteenth notes. The player selects a precomputed square-wave divider for the transposed pitch. Each sixteenth lasts 125 ms at normal speed or 62.5 ms at double speed. Rests hold the audio pin low. To edit the phrase, change `score/lead.txt` and run `python score/generate.py` from the repository root.
+The flash is divided into 64 slots of 256 KiB. Song N starts at byte address N × 262144. Each slot has room for 65,535 sounding or rest events and one end marker. The packer enforces that limit. The hardware follows the stream until a stop record, so a hand-built image must terminate every used slot.
+
+| Bits in the big-endian 32-bit record | Meaning |
+| --- | --- |
+| 31–29 | Letter for the display, with 0 for rest and 1 through 7 for A through G. Accidentals share the letter. |
+| 28–16 | Half-period in microseconds at 1 MHz. Sounding notes use 1–8191. A rest is encoded with 0. |
+| 15–0 | Duration of 1–65,534 ms at normal speed. A duration of 0 or 65,535 ends playback, including in erased slots. |
+
+A sounding letter with half-period zero also ends playback. For example, the opening E4 of Steve is four bytes `A5 ED 01 F4`: letter E, 1517 µs per half-cycle and 500 ms duration. Double speed halves the duration and preserves pitch.
 
 ## How to test
 
-1. Select the project on the demo board and set the clock to 1 MHz. Start with all input switches low for the original key and tempo. Drive `rst_n` low for at least one rising clock edge, then release it.
-2. Set `ui_in[1]` low for 120 BPM or high for 240 BPM. The chip samples this setting when playback starts.
-3. Choose a transposition with switches 2 through 5. Their values are 1, 2, 4 and 8 semitones respectively. Add the values of the switches you turn on. Switch 6 low raises the pitch and high lowers it. A sum of 12 or more selects one octave. For example, switch 2 alone raises the opening E4 to F4. Switches 4, 5 and 6 together lower it to E3. The player reads the switches at the start of each note. Settle them before the note you want to change.
-4. Set switch 7 high to see the transpose amount before you cue. The digit reads 0 through 9, then A, b, C for 10, 11 and 12. Switch 6 gives the direction. With switch 7 low the digit follows the sounding note (A, b, C, d, E, F, G) and blanks during rests and idle. Sharps use the same letter as their natural, so F and F-sharp both show F. You can change views while playing.
-5. Raise `ui_in[0]` on the backing track's entry downbeat. The ASIC passes the cue through two flip-flops. Playback starts two clock periods after the first edge that samples the high input (about 2–3 µs from a switch transition at 1 MHz). Keep the tempo and initial pitch settings stable through that edge. Listen on `uo_out[7]`. A held start plays once. Release start for at least one rising clock edge and press again after the phrase ends to replay. Reset stops playback on the next rising clock edge and blanks the digit. A cue held through reset must be released and pressed again.
+1. Program the three-song image at offset 0 in the QSPI Pmod. See the project README for the packer and the Tiny Tapeout Flasher procedure.
+2. Plug the QSPI board into BIDIR. Use the audio Pmod on the dedicated output header or probe `uo_out[7]`.
+3. Set the project clock to 1 MHz. Hold start low, apply active-low reset for at least one rising clock edge, then release reset. Allow the synchronizer to see the low cue before starting.
+4. Set `ui_in[7:2]` to a six-bit binary slot number and `ui_in[1]` to the desired speed. Hold them stable before and through the rising start cue on `ui_in[0]`. The chip latches both for this playback. Slot 0 begins on E4, shows E on the digit and plays for 16 seconds, or 8 seconds at double speed.
+5. Release start and raise it again after playback to replay. A cue held high through reset must first be released. An end marker silences the speaker and blanks the digit.
 
 ## External hardware
 
-On the Tiny Tapeout demo board, use the Audio Pmod on the dedicated output header. Its mono input shares `uo_out[7]` with the board's decimal point, so the dot can glow during a note. The seven letter segments use active-high outputs 0 through 6 in A through G order. All bidirectional drivers are disabled.
+| Header | Connection |
+| --- | --- |
+| BIDIR 0, 1, 2, 3 | Flash chip-select, MOSI, MISO, SPI clock |
+| BIDIR 4, 5 | Flash IO2 and IO3 held high |
+| BIDIR 6, 7 | PSRAM A and B chip-selects held high |
+| Dedicated outputs 0–6 | Seven-segment A through G, active-high |
+| Dedicated output 7 | Square-wave audio |
 
-On a Digilent Arty A7, plug the MuseLab PMOD-AUDIO v1.2 into JA with power off, matching the GND and 3V3 contacts. The speaker signal is on physical JA7 (FPGA pin D13). Use the `muselab` build with the MuseLab PMOD-SWITCH v1.0 on JB and PMOD-LED v1.1 on JC. It maps the two header rows to the printed switch and LED numbers and drives the LEDs active-low. Flip S1 on to cue the phrase. D0–D6 show the sounding letter's segments and D7 follows the audio. Play the backing track through the laptop.
-
-The default Arty build uses BTN0 to cue, BTN1 to reset, SW0 for speed and SW1 for display mode. Set SW3 through SW0 to the desired semitone magnitude and press BTN2 for up or BTN3 for down to store it. The generic `dip` build supports a conventional eight-switch Pmod on JB and active-high LEDs on JC. BTN1 resets every build.
+The sequencer issues reads only. The flash must be awake in standard SPI mode when playback starts. Program the Pmod separately using the Tiny Tapeout Flasher. Apply power before playback if the previous device left the memory in a different protocol mode. [Pmod schematic and signal table](https://github.com/mole99/qspi-pmod) · [Programming guide](https://tinytapeout.com/guides/configure-flash-qspi-pmod/)

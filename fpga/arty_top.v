@@ -8,7 +8,8 @@ module arty_top #(
     input  wire [3:0] sw,
     input  wire [7:0] jb,
     output wire       ja7_audio,
-    output wire [7:0] jc
+    output wire [7:0] jc,
+    inout  wire [7:0] jd
 );
     // BTN1 starts asserted at configuration until two oscillator edges pass.
     (* ASYNC_REG = "TRUE" *) reg [3:0] btn_meta = 4'b0010, btn_sync = 4'b0010;
@@ -36,58 +37,45 @@ module arty_top #(
     end
 
     wire cue = USE_DIP_PMOD ? dip_sync[0] : btn_sync[0];
-    wire [2:0] controls = {btn_sync[3], btn_sync[2], cue};
-    wire [2:0] pressed;
-    genvar i;
-    generate for (i = 0; i < 3; i = i + 1) begin : debounce
-        // Qualify each press and release independently over 10,000 1 us samples.
-        reg [13:0] count;
-        reg stable, pulse;
-        always @(posedge clk100) begin
-            if (!rst_n) begin
-                count  <= 0;
-                stable <= 1'b1; // Require release before the first press.
-                pulse  <= 1'b0;
-            end else if (ce) begin
-                pulse <= 1'b0;
-                if (controls[i] == stable)
-                    count <= 0;
-                else if (count == 14'd9999) begin
-                    count  <= 0;
-                    stable <= controls[i];
-                    pulse  <= controls[i];
-                end else
-                    count <= count + 1'b1;
-            end
-        end
-        assign pressed[i] = pulse;
-    end endgenerate
-
-    // A pitch button stores all four switch bits. SW0 is then free for tempo.
-    reg [3:0] magnitude;
-    reg down;
+    // Require a stable release and then a stable press (10 ms each after reset).
+    reg [13:0] cue_count;
+    reg stable_cue;
     always @(posedge clk100) begin
         if (!rst_n) begin
-            magnitude <= 0;
-            down <= 1'b0;
-        end else if (ce && (pressed[1] ^ pressed[2])) begin
-            magnitude <= sw_sync;
-            down <= pressed[2];
+            cue_count <= 0;
+            stable_cue <= 1'b1;
+        end else if (ce) begin
+            if (cue == stable_cue)
+                cue_count <= 0;
+            else if (cue_count == 14'd9999) begin
+                cue_count <= 0;
+                stable_cue <= cue;
+            end else
+                cue_count <= cue_count + 1'b1;
         end
     end
+
+    wire [5:0] song = USE_DIP_PMOD ? dip_sync[7:2] : {2'b00, sw_sync};
+    wire double_speed = USE_DIP_PMOD ? dip_sync[1] : btn_sync[2];
+    // Flash changes MISO on the falling serial clock edge. Two fabric clocks
+    // are 20 ns, well inside the 1 us to the next sampling edge.
+    (* ASYNC_REG = "TRUE" *) reg miso_meta, miso_sync;
+    always @(posedge clk100) begin
+        miso_meta <= jd[2];
+        miso_sync <= miso_meta;
+    end
+    wire cs_n, mosi, sclk;
+    assign jd = {4'b1111, sclk, 1'bz, mosi, cs_n};
 
     wire [6:0] segments;
     wire [7:0] led_on = {ja7_audio, segments};
     // MuseLab D0-D3 occupy JC7-JC10. All eight LEDs light on a low pin.
     assign jc = MUSELAB_PMODS ? ~{led_on[3:0], led_on[7:4]} : led_on;
 
-    melody_core player (
+    flash_player player (
         .clk(clk100), .rst_n(rst_n), .ce(ce),
-        .start(pressed[0]),
-        .double_speed(USE_DIP_PMOD ? dip_sync[1] : sw_sync[0]),
-        .transpose_magnitude(USE_DIP_PMOD ? dip_sync[5:2] : magnitude),
-        .transpose_down(USE_DIP_PMOD ? dip_sync[6] : down),
-        .show_transpose(USE_DIP_PMOD ? dip_sync[7] : sw_sync[1]),
+        .start(stable_cue), .song(song), .double_speed(double_speed),
+        .miso(miso_sync), .mosi(mosi), .sclk(sclk), .cs_n(cs_n),
         .audio(ja7_audio), .segments(segments)
     );
 endmodule
