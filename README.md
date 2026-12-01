@@ -24,13 +24,29 @@ python3 score/pack.py -o build/songs.bin
 
 ## Add a song
 
-Give each song a text file with one 4/4 bar per line. A bar totals 16 ticks. `E4:4` holds E for a quarter note, `R:2` inserts an eighth rest, and `~D4:14` ties D into the next bar. Specify files in slot order. The leading `-` skips the reserved slot 0. This example puts Harbor Lights in slot 1 and Bubble Trail in slot 2 at 100 BPM.
+Give each song a text file with one 4/4 bar per line. A bar totals 16 ticks. `E4:4` holds E for a quarter note, `R:2` inserts an eighth rest, and `~D4:14` ties D into the next bar.
+
+Write flats with a lowercase `b` and sharps with `#`. This one-bar score plays two pairs of notes.
+
+```text
+Db4:4 C#4:4 Bb4:4 A#4:4
+```
+
+The digit shows `d`, `C`, `b`, then `A`. Within each pair you hear the same pitch twice. If you tie two spellings of the same pitch, the sound continues and the digit keeps the first letter.
+
+Specify files in slot order. The leading `-` skips the reserved slot 0. This example puts Harbor Lights in slot 1 and Bubble Trail in slot 2 at 100 BPM.
 
 ```sh
 python3 score/pack.py --bpm 100 -o build/my-library.bin - score/harbor_lights.txt score/bubble_trail.txt
 ```
 
-For a single-slot update, use `python3 score/pack.py --slot 5 -o build/slot5.bin score/bubble_trail.txt` and program that file at decimal offset 1310720 (5 × 262144). Existing Pmods from the flash-only experiment keep the same addresses for songs 1–63. The chip always plays its own copy of Steve for slot 0. [Pinout and binary format](docs/info.md) · [Simulation](test/README.md)
+Older flash images still play with the display letters they were built with. If a song shows `C` where you wrote `Db4`, repack its original text score at the original tempo and reflash that slot. This command packs a score saved as `my-song.txt` for slot 5 at 120 BPM.
+
+```sh
+python3 score/pack.py --slot 5 --bpm 120 -o build/slot5.bin my-song.txt
+```
+
+Program and verify `build/slot5.bin` at the decimal offset printed by the packer (1310720 for slot 5). Slots 1–63 keep their original addresses. Slot 0 plays Steve from the chip. [Pinout and binary format](docs/info.md) · [Simulation](test/README.md)
 
 ## Silicon art
 

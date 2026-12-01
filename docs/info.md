@@ -12,6 +12,8 @@ Flash song N starts at byte address N × 262144 for N = 1 through 63. The first 
 | 28–16 | Half-period in microseconds at 1 MHz. Sounding notes use 1–8191. A rest is encoded with 0. |
 | 15–0 | Duration of 1–65,534 ms at normal speed. A duration of 0 or 65,535 ends playback, including in erased slots. |
 
+The chip displays the letter stored in each event. For example, separately written `Db4` and `C#4` sound alike and display `d` and `C` in turn. A tie keeps the first letter for the whole note. If an older flash image shows a different letter from the one in your score, repack the original score at its original BPM using the packer's `--slot` option. Program and verify the new slot image at the decimal offset the packer prints.
+
 A sounding letter with half-period zero also ends playback. For example, the opening E4 of Steve is four bytes `A5 ED 01 F4`: letter E, 1517 µs per half-cycle and 500 ms duration. Double speed halves the duration and preserves pitch.
 
 ## How to test
