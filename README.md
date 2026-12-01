@@ -1,6 +1,6 @@
 # Le Poisson Steve on Tiny Tapeout
 
-The TTGF26d chip plays the supplied lead for **eight bars of *Le Poisson Steve***. In the original key the opening note is E4. The input switches transpose the melody in semitones up to an octave in either direction. The seven-segment digit can show the sounding note or the selected transposition magnitude. The phrase lasts 16 seconds at 120 BPM and 8 seconds at double speed in every key. The 1 MHz Tiny Tapeout wrapper drives the Audio Pmod on dedicated output 7. The Arty A7 wrapper runs the same core from its 100 MHz oscillator and drives JA1.
+The TTGF26d chip plays the supplied lead for **eight bars of *Le Poisson Steve***. In the original key the opening note is E4. The input switches transpose the melody in semitones up to an octave in either direction. The seven-segment digit can show the sounding note or the selected transposition magnitude. The phrase lasts 16 seconds at 120 BPM and 8 seconds at double speed in every key. The 1 MHz Tiny Tapeout wrapper drives the Audio Pmod on dedicated output 7. The Arty A7 wrapper runs the same core from its 100 MHz oscillator and drives the MuseLab speaker on physical JA7.
 
 - [Pinout, wiring and cue procedure](docs/info.md)
 - [Run cocotb and export the simulated audio pin to WAV](test/README.md)

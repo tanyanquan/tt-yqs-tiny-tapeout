@@ -35,9 +35,9 @@ module melody_core (
     );
     // The preview reads the live switches even during a rest or before the cue.
     // The single digit uses A, b and C for 10, 11 and 12 semitones.
-    reg [6:0] magnitude_segments;
-    always @* begin
-        case (transpose_magnitude)
+    function [6:0] magnitude_segments;
+        input [3:0] value;
+        case (value)
             4'd0:  magnitude_segments = 7'h3f;
             4'd1:  magnitude_segments = 7'h06;
             4'd2:  magnitude_segments = 7'h5b;
@@ -52,8 +52,8 @@ module melody_core (
             4'd11: magnitude_segments = 7'h7c;
             default: magnitude_segments = 7'h39;  // 12-15 clamp to one octave
         endcase
-    end
-    assign segments = !rst_n ? 7'b0 : show_transpose ? magnitude_segments :
+    endfunction
+    assign segments = !rst_n ? 7'b0 : show_transpose ? magnitude_segments(transpose_magnitude) :
                       sounding ? note_segments : 7'b0;
 
     // Sixteenth note: 125,000 enables at 120 BPM, 62,500 at 240 BPM.
@@ -64,7 +64,7 @@ module melody_core (
         if (!rst_n) begin
             playing <= 1'b0;
             sounding <= 1'b0;
-            previous_start <= start;
+            previous_start <= 1'b1;  // Arm after observing a low synchronized cue.
             fast <= 1'b0;
             tick_counter <= 17'd0;
             ticks_left <= 4'd0;

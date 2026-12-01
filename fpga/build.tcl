@@ -1,8 +1,8 @@
 # From a Vivado-enabled shell in the repository root:
 # vivado -mode batch -source fpga/build.tcl -tclargs 35T
 # vivado -mode batch -source fpga/build.tcl -tclargs 100T
-if {$argc != 1} {
-    error "Pass the variant printed on the board (35T or 100T)."
+if {$argc < 1 || $argc > 2} {
+    error "Usage: build.tcl 35T|100T ?dip?"
 }
 set variant [string toupper [lindex $argv 0]]
 switch -- $variant {
@@ -12,13 +12,19 @@ switch -- $variant {
 }
 set here [file dirname [file normalize [info script]]]
 set out [file normalize [file join build arty-$variant]]
+set use_dip 0
+if {$argc == 2} {
+    if {[lindex $argv 1] ne "dip"} { error "Expected dip for the optional JB switch bank." }
+    set use_dip 1
+    append out -dip
+}
 file mkdir $out
 create_project -in_memory -part $part
 read_verilog [list [file join $here ../src/melody_score.v] \
                    [file join $here ../src/melody_core.v] \
                    [file join $here arty_top.v]]
 read_xdc [file join $here arty_a7.xdc]
-synth_design -top arty_top -part $part
+synth_design -top arty_top -part $part -generic USE_DIP_PMOD=$use_dip
 opt_design
 place_design
 route_design
