@@ -15,11 +15,27 @@ def generate_rom():
     if len(events) > 63:
         raise ValueError("The six-bit Steve ROM index has room for 63 events and the terminator")
     encoded = encode_score(SCORE, 120)
-    rows = []
-    for index, (bar, pitch, _, _) in enumerate(events):
-        word = int.from_bytes(encoded[index * 4:index * 4 + 4], "big")
-        rows.append(f"            6'd{index}: record = 32'h{word:08x};"
-                    f"  // Bar {bar}: {pitch}, {word & 0xffff} ms")
+    words = [int.from_bytes(encoded[i:i+4], "big") for i in range(0, len(encoded), 4)]
+    # Zero denotes both the silent pitch and the terminating duration.
+    tones = sorted({word >> 16 for word in words})
+    durations = sorted({word & 0xffff for word in words})
+    tone_bits = max(1, (len(tones) - 1).bit_length())
+    duration_bits = max(1, (len(durations) - 1).bit_length())
+    event_rows = []
+    for index, ((bar, pitch, _, _), word) in enumerate(zip(events, words)):
+        tone, duration = word >> 16, word & 0xffff
+        event_rows.append(
+            f"            6'd{index}: {{tone_id, duration_id}} = "
+            f"{{{tone_bits}'d{tones.index(tone)}, {duration_bits}'d{durations.index(duration)}}};"
+            f"  // Bar {bar}: {pitch}, {duration} ms")
+    tone_rows = [
+        f"            {tone_bits}'d{i}: record[31:16] = {{3'd{tone >> 13}, 13'd{tone & 0x1fff}}};"
+        for i, tone in enumerate(tones) if tone
+    ]
+    duration_rows = [
+        f"            {duration_bits}'d{i}: record[15:0] = 16'd{duration};"
+        for i, duration in enumerate(durations) if duration
+    ]
     return "\n".join([
         "// SPDX-License-Identifier: Apache-2.0",
         "// Generated from score/lead.txt by score/generate_steve_rom.py.",
@@ -28,10 +44,25 @@ def generate_rom():
         "    input wire [5:0] index,",
         "    output reg [31:0] record",
         ");",
+        "    // Repeated tones and durations share entries in two small tables.",
+        f"    reg [{tone_bits - 1}:0] tone_id;",
+        f"    reg [{duration_bits - 1}:0] duration_id;",
         "    always @* begin",
         "        case (index)",
-        *rows,
-        "            default: record = 32'd0;  // End of song",
+        *event_rows,
+        "            default: {tone_id, duration_id} = 0;  // End of song",
+        "        endcase",
+        "    end",
+        "",
+        "    always @* begin",
+        "        // Each tone specifies a display letter and a half-period in microseconds.",
+        "        case (tone_id)",
+        *tone_rows,
+        "            default: record[31:16] = 16'd0;",
+        "        endcase",
+        "        case (duration_id)",
+        *duration_rows,
+        "            default: record[15:0] = 16'd0;",
         "        endcase",
         "    end",
         "endmodule",

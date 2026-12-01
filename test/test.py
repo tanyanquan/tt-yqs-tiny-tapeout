@@ -214,16 +214,16 @@ async def check_builtin_song(dut, fast):
     for token in (SCORE_DIR / "lead.txt").read_text().split():
         pitch, ticks = token.split(":")
         if pitch.startswith("~"):
-            previous, previous_ticks = expected.pop()
+            previous, previous_ticks, ties = expected.pop()
             assert previous == pitch[1:]
-            expected.append((previous, previous_ticks + int(ticks)))
+            expected.append((previous, previous_ticks + int(ticks), ties + [previous_ticks]))
         else:
-            expected.append((pitch, int(ticks)))
+            expected.append((pitch, int(ticks), []))
 
     elapsed_ns = 0
     tick_ns = 62_500_000 if fast else 125_000_000
     pitch_classes = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
-    for pitch, ticks in expected:
+    for pitch, ticks, ties in expected:
         begin = onset + elapsed_ns
         await at_ns(begin + 500)
         pins = int(dut.uo_out.value)
@@ -239,6 +239,13 @@ async def check_builtin_song(dut, fast):
             assert pins & 0x80, f"{pitch} should start high"
             await with_timeout(FallingEdge(dut.audio_pin), 10, "ms")
             assert abs(int(get_sim_time(unit="ns")) - begin - half_ns) < 200, pitch
+            for tied_at in ties:
+                # A written tie must preserve oscillator phase across the bar.
+                after_join = tied_at * tick_ns + 500
+                await at_ns(begin + after_join)
+                next_fall = (2 * ((after_join + half_ns) // (2 * half_ns)) + 1) * half_ns
+                await with_timeout(FallingEdge(dut.audio_pin), 20, "ms")
+                assert abs(int(get_sim_time(unit="ns")) - begin - next_fall) < 200, pitch
             final_audio = 1 - ((duration_ns - 500) // half_ns) % 2
         elapsed_ns += duration_ns
         await at_ns(onset + elapsed_ns - 500)
