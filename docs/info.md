@@ -1,20 +1,20 @@
-<!---
-
-This file is used to generate your project datasheet. Please fill in the information below and delete any unused
-sections.
-
-You can also include images in this folder and reference them in the markdown. Each image must be less than
-512 kb in size, and the combined size of all images must be less than 1 MB.
--->
-
 ## How it works
 
-Explain how your project works
+This one-bit melody player has a four-event bring-up score. Listen for A4, a rest, a second A4 and a higher E5. At 120 BPM each event lasts 500 ms. At double speed each lasts 250 ms. The first note begins on the accepted start edge. The opening and “palala” phrases of Tomo’s song are planned for a later score.
+
+The chip uses a single 1 MHz clock. The score in `src/melody_score.v` pairs a precomputed pitch divider with a duration in sixteenth-note ticks. Each tick lasts 125 ms, or 62.5 ms at double speed. A4 changes output level every 1,136 clock cycles and E5 every 758. A rest holds the pin low. Each pitched event starts a fresh square wave.
 
 ## How to test
 
-Explain how to use your project
+1. Select the project on the demo board and set the clock to 1 MHz. Hold start low. Drive `rst_n` low for at least one rising clock edge, then release it.
+2. Set `ui_in[1]` low for 120 BPM or high for 240 BPM. The chip samples this setting when playback starts.
+3. Raise `ui_in[0]` across a rising clock edge. Listen on `uo_out[7]` for the four beats. A held start plays once. Release start for at least one rising clock edge and press again after the phrase ends to replay it. Reset stops playback on the next rising clock edge.
+4. For a live cue, play the accompaniment on the laptop and raise start at the chosen entrance. With the bring-up score, use the first A4 as a timing cue. The other dedicated outputs stay low and all bidirectional drivers are disabled.
 
 ## External hardware
 
-List external hardware used in your project (e.g. PMOD, LED display, etc), if any
+On the Tiny Tapeout demo board, use the Audio Pmod on the dedicated output header. Its mono audio signal is `uo_out[7]`.
+
+On a Digilent Arty A7, select the bitstream matching the 35T or 100T marking. A one-cycle enable every 100 cycles of the 100 MHz oscillator runs the same melody core. BTN1 resets, SW0 selects speed and BTN0 cues playback. Release BTN0 for at least 10 ms after reset. A press takes about 10 ms to qualify.
+
+With power off, jumper Arty JA1 (`ja[0]`, G13) to the MuseLab PMOD-AUDIO v1.2 input **IL** on J1 pin 1. Connect 3V3 to J1 pin 6 and GND to J1 pin 5. Connect a speaker across the two J2 speaker terminals. The 3.5 mm jack on this module is an input. Play the laptop backing track through its own audio output.
