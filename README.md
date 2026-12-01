@@ -18,6 +18,12 @@ python score/generate.py
 
 The generator writes the Verilog score with precomputed pitch dividers. The tests render the audio pin so you can audition a new score before connecting a Pmod. For the original A4, rest, A4, E5 test phrase, see the [bring-up milestone](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/tree/9fc1059).
 
+## Silicon art
+
+A fish swimming toward an eighth note occupies a 27 × 18 µm macro on Metal4. Its lower-left corner is at (28, 70) µm in the tile. The [drawing script](macros/draw_fish.py) regenerates the GDS and the preview with `python-gdsii` and Pillow.
+
+![Metal4 fish with feet swimming toward an eighth note](macros/fish.png)
+
 ## Workshop revision
 
 The GDS workflow hardens one GF180 tile at the 1 MHz demo clock period, runs precheck and exercises the routed netlist. The docs workflow builds the project datasheet. The default branch also publishes the layout viewer.

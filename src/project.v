@@ -25,6 +25,8 @@ module tt_um_le_poisson_steve (
           start_sync <= start_meta;
   end
 
+  (* keep *) ttgf_le_poisson_steve_art fish_art ();
+
   melody_core player (
       .clk(clk), .rst_n(rst_n), .ce(1'b1),
       .start(start_sync), .double_speed(ui_in[1]),

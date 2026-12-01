@@ -248,6 +248,7 @@ async def play_score(dut, double_speed):
     # Send the raw release/replay two edges ahead of the intended core edges.
     await Timer(duration_us - 1 - CUE_SYNC_CYCLES, unit="us")
     dut.ui_in.value = (1 - double_speed) << 1
+    await RisingEdge(dut.clk)
     await FallingEdge(dut.clk)
     dut.ui_in.value = (double_speed << 1) | 1
     await ClockCycles(dut.clk, CUE_SYNC_CYCLES)
