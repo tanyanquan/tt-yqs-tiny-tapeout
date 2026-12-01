@@ -1,4 +1,4 @@
-# Hear the bring-up phrase on an Arty A7
+# Hear the eight bars on an Arty A7
 
 ## Build and program
 
@@ -17,7 +17,7 @@ With the board powered off, jumper Arty JA1 to J1 pin 1 (`IL`) on the MuseLab PM
 
 1. Power and program the board. Release BTN0 for at least 10 ms. BTN1 resets playback at any time.
 2. Set SW0 low for 120 BPM or high for double speed before the cue.
-3. Start the laptop backing track. On the cue, press BTN0 for at least 10 ms. Debouncing adds about 10 ms from the final stable contact to the first note. The four-event bring-up score plays once. Release BTN0 for at least 10 ms before pressing again.
+3. Start the laptop backing track and choose the downbeat for bar 1. The first E4 sounds about 10 ms after BTN0 becomes stable, so press the button just ahead of that downbeat. Hold it for at least 10 ms. The eight bars play once in 16 seconds, or 8 seconds at double speed. Release BTN0 for at least 10 ms before pressing again.
 
 The 100 MHz oscillator clocks all registers. A one-cycle enable every 100 cycles advances the same score and player used in the ASIC at 1 MHz. The wrapper synchronizes all three controls and debounces both press and release on BTN0.
 

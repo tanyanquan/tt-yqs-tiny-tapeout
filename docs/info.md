@@ -1,15 +1,15 @@
 ## How it works
 
-This one-bit melody player has a four-event bring-up score. Listen for A4, a rest, a second A4 and a higher E5. At 120 BPM each event lasts 500 ms. At double speed each lasts 250 ms. The first note begins on the accepted start edge. The opening and “palala” phrases of Tomo’s song are planned for a later score.
+This one-bit melody player plays eight bars of the supplied lead for *Le Poisson Steve*. E4 begins on beat one of bar 1. Listen for a fresh D4 attack at the start of bar 5, immediately after the D4 at the end of bar 4. The eight bars last 16 seconds at 120 BPM or 8 seconds at double speed.
 
-The chip uses a single 1 MHz clock. The score in `src/melody_score.v` pairs a precomputed pitch divider with a duration in sixteenth-note ticks. Each tick lasts 125 ms, or 62.5 ms at double speed. A4 changes output level every 1,136 clock cycles and E5 every 758. A rest holds the pin low. Each pitched event starts a fresh square wave.
+The chip uses a single 1 MHz clock. The score pairs a precomputed square-wave divider with a duration in sixteenth-note ticks. Each tick lasts 125 ms at normal speed or 62.5 ms at double speed. Rests hold the output low. To edit the phrase, change `score/lead.txt` and run `python score/generate.py` from the repository root to regenerate the hardware table.
 
 ## How to test
 
 1. Select the project on the demo board and set the clock to 1 MHz. Hold start low. Drive `rst_n` low for at least one rising clock edge, then release it.
 2. Set `ui_in[1]` low for 120 BPM or high for 240 BPM. The chip samples this setting when playback starts.
-3. Raise `ui_in[0]` across a rising clock edge. Listen on `uo_out[7]` for the four beats. A held start plays once. Release start for at least one rising clock edge and press again after the phrase ends to replay it. Reset stops playback on the next rising clock edge.
-4. For a live cue, play the accompaniment on the laptop and raise start at the chosen entrance. With the bring-up score, use the first A4 as a timing cue. The other dedicated outputs stay low and all bidirectional drivers are disabled.
+3. Raise `ui_in[0]` across a rising clock edge. The first E4 starts on that edge. Listen on `uo_out[7]` for eight bars. A held start plays once. Release start for at least one rising clock edge and press again after the phrase ends to replay it. Reset stops playback on the next rising clock edge.
+4. For a live cue, start the accompaniment on the laptop and raise start on the downbeat where E4 should enter. Choose that downbeat by ear in your backing track. The other dedicated outputs stay low and all bidirectional drivers are disabled.
 
 ## External hardware
 

@@ -1,6 +1,6 @@
 # Le Poisson Steve on Tiny Tapeout
 
-The TTGF26d bring-up score plays **A4, rest, A4, E5** in two seconds at 120 BPM. The 1 MHz Tiny Tapeout wrapper drives the Audio Pmod on dedicated output 7. The Arty A7 wrapper runs the same core from its 100 MHz oscillator and drives JA1.
+The TTGF26d chip plays the supplied lead for **eight bars of *Le Poisson Steve***. Cue the chip on beat one to hear E4. The phrase lasts 16 seconds at 120 BPM and 8 seconds at double speed. The 1 MHz Tiny Tapeout wrapper drives the Audio Pmod on dedicated output 7. The Arty A7 wrapper runs the same core from its 100 MHz oscillator and drives JA1.
 
 - [Pinout, wiring and cue procedure](docs/info.md)
 - [Run cocotb and export the simulated audio pin to WAV](test/README.md)
@@ -8,9 +8,15 @@ The TTGF26d bring-up score plays **A4, rest, A4, E5** in two seconds at 120 BPM.
 
 ## Replacing the score
 
-Edit the event count and pitch/duration rows together in `src/melody_score.v`. A row contains a precomputed half-period reload and 1 to 15 sixteenth-note ticks. A zero reload encodes silence. For a pitched note, use the nearest integer to 1,000,000 divided by twice its frequency, then subtract one. Pitch and tempo are independent. If a phrase needs a longer held note, widen the duration field and counter together.
+Each line of the score is one bar of 16 sixteenth-note ticks. For example, `E4:4` holds E4 for one beat and `R:2` rests for half a beat. Keep adjacent repeated notes as separate events when both have an attack, as with D4 across the bar 4–5 boundary. [Edit the score](score/lead.txt)
 
-For the opening title and “palala” hook, use a confirmed monophonic MIDI or a list of notes, octaves, rests and lengths. Include the vocal pickup or first onset relative to a timestamp or downbeat in the exact backing track. A leading rest in the table preserves a pickup offset from the cue. Update the expected score in the pin tests and audition the new capture against that track.
+Regenerate the hardware table from the repository root.
+
+```sh
+python score/generate.py
+```
+
+The generator writes the Verilog score with precomputed pitch dividers. The tests render the audio pin so you can audition a new score before connecting a Pmod. For the original A4, rest, A4, E5 test phrase, see the [bring-up milestone](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/tree/9fc1059).
 
 ## Workshop revision
 

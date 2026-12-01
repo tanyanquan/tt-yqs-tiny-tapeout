@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Black-box tests of the bring-up score at the Tiny Tapeout pins."""
+"""Black-box pin tests for the eight-bar vocal score."""
 
 import os
 from pathlib import Path
+import re
 import wave
 
 import cocotb
@@ -10,14 +11,67 @@ from cocotb.triggers import FallingEdge, RisingEdge, Timer, ValueChange
 from cocotb.utils import get_sim_time
 
 
-PS_PER_US = 1_000_000
-PS_PER_S = 1_000_000_000_000
 CLOCK_HZ = 1_000_000
 SAMPLE_HZ = 48_000
-# The pin may have cell/route delay in the gate-level simulation. A full
-# clock of error must still fail; compare the RTL and GL to the same score.
-PIN_TOL_PS = 200_000
-SCORE_HZ = (440.0, None, 440.0, 440.0 * 2 ** (7 / 12))
+PS_PER_US = 1_000_000
+PS_PER_S = 1_000_000_000_000
+PIN_TOL_PS = 200_000   # Allow gate delay; a whole clock of error must fail.
+SCORE_PATH = Path(__file__).resolve().parents[1] / "score" / "lead.txt"
+
+
+def read_score():
+    """Read the musical score and derive ideal frequencies independently of the ROM."""
+    events = []
+    semitones = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+    for line in SCORE_PATH.read_text(encoding="utf-8").splitlines():
+        for token in line.split():
+            if token.startswith("#"):
+                break
+            note, ticks_text = token.split(":")
+            ticks = int(ticks_text)
+            assert ticks > 0, token
+            hz = None
+            if note != "R":
+                match = re.fullmatch(r"([A-G])([#b]?)(-?\d+)", note)
+                assert match, f"Invalid note {note}"
+                letter, accidental, octave = match.groups()
+                midi = 12 * (int(octave) + 1) + semitones[letter] + {"#": 1, "b": -1, "": 0}[accidental]
+                hz = 440 * 2 ** ((midi - 69) / 12)
+            events.append((note, hz, ticks))
+    assert sum(ticks for _, _, ticks in events) == 8 * 16, "Expected eight bars of 4/4"
+    assert any(hz is not None for _, hz, _ in events), "Score has no sounding notes"
+    return events
+
+
+def event_windows(events, double_speed):
+    tick_us = 62_500 if double_speed else 125_000
+    start_us = 0
+    for note, hz, ticks in events:
+        end_us = start_us + ticks * tick_us
+        yield note, hz, start_us, end_us
+        start_us = end_us
+
+
+def first_note(windows):
+    """Return its onset and half period in 1 MHz clock cycles."""
+    _, frequency, start_us, _ = next(row for row in windows if row[1] is not None)
+    return start_us, round(CLOCK_HZ / (2 * frequency))
+
+
+def expected_edges(windows):
+    previous = 0
+    for _, hz, start_us, end_us in windows:
+        level = int(hz is not None)
+        if level != previous:
+            yield start_us * PS_PER_US, level
+        if hz is not None:
+            half_us = round(CLOCK_HZ / (2 * hz))
+            for time_us in range(start_us + half_us, end_us, half_us):
+                level ^= 1
+                yield time_us * PS_PER_US, level
+        previous = level
+    if previous:
+        yield end_us * PS_PER_US, 0
 
 
 async def reset(dut):
@@ -47,59 +101,43 @@ async def record_pin(dut, edges):
         edges.append((get_sim_time(unit="ps"), value >> 7))
 
 
-def expected_edges(quarter_us):
-    """An independent oracle from equal-tempered pitches and quarter lengths."""
-    previous = 0
-    for index, hz in enumerate(SCORE_HZ):
-        onset = index * quarter_us
-        level = int(hz is not None)
-        if level != previous:
-            yield onset * PS_PER_US, level
-        if hz is not None:
-            half_us = round(CLOCK_HZ / (2 * hz))
-            for offset in range(half_us, quarter_us, half_us):
-                level ^= 1
-                yield (onset + offset) * PS_PER_US, level
-        previous = level
-    if previous:
-        yield len(SCORE_HZ) * quarter_us * PS_PER_US, 0
-
-
-def check_score(dut, edges, quarter_us):
-    expected = list(expected_edges(quarter_us))
+def compare_edges(edges, expected):
+    expected = list(expected)
     assert len(edges) == len(expected), f"Got {len(edges)} pin edges, expected {len(expected)}"
     for (time_ps, level), (expected_ps, expected_level) in zip(edges, expected):
         assert level == expected_level and abs(time_ps - expected_ps) <= PIN_TOL_PS, (
             f"Pin edge at {time_ps} ps -> {level}; expected {expected_ps} ps -> {expected_level}"
         )
 
-    for index, hz in enumerate(SCORE_HZ):
-        begin = index * quarter_us * PS_PER_US
-        end = begin + quarter_us * PS_PER_US
-        interior = [t for t, level in edges if level and begin + PIN_TOL_PS < t < end - PIN_TOL_PS]
+
+def check_score(dut, edges, windows):
+    compare_edges(edges, expected_edges(windows))
+
+    for note, hz, start_us, end_us in windows:
         if hz is None:
-            assert not interior
-            dut._log.info("Event %d: rest, %d us", index + 1, quarter_us)
-        else:
-            assert len(interior) >= 2
-            measured = (len(interior) - 1) * PS_PER_S / (interior[-1] - interior[0])
-            assert abs(measured - hz) < 0.001 * hz
-            dut._log.info("Event %d: %.3f Hz from rising pin edges, %d us", index + 1, measured, quarter_us)
+            # The full edge comparison checks the level at entry and every instant of rest.
+            continue
+        rises = [t for t, level in edges if level and
+                 start_us * PS_PER_US + PIN_TOL_PS < t < end_us * PS_PER_US - PIN_TOL_PS]
+        assert len(rises) >= 2, f"Too few rising edges to measure {note}"
+        measured = (len(rises) - 1) * PS_PER_S / (rises[-1] - rises[0])
+        divider_hz = CLOCK_HZ / (2 * round(CLOCK_HZ / (2 * hz)))
+        assert abs(measured - divider_hz) < 0.001 * divider_hz
+        dut._log.info("%s at %d us: %.3f Hz over %d us", note, start_us, measured, end_us - start_us)
 
 
 def write_pin_wav(edges, duration_us):
-    """Zero-order hold of the captured pin, sampled at 48 kHz."""
-    output = Path(os.environ.get("WAV_PATH", "output/bringup.wav"))
+    """Sample the captured pin levels at 48 kHz with zero-order hold."""
+    output = Path(os.environ.get("WAV_PATH", "output/eight-bars.wav"))
     output.parent.mkdir(parents=True, exist_ok=True)
     pcm = bytearray()
     next_edge = 0
-    level = 0  # observed idle level immediately before cue
+    level = 0
     for sample in range(duration_us * SAMPLE_HZ // 1_000_000):
         sample_ps = sample * PS_PER_S // SAMPLE_HZ
         while next_edge < len(edges) and edges[next_edge][0] <= sample_ps:
             level = edges[next_edge][1]
             next_edge += 1
-        # Unsigned 8-bit PCM: low is silence, high is +64.
         pcm.append(128 + 64 * level)
     with wave.open(str(output), "wb") as stream:
         stream.setparams((1, 1, SAMPLE_HZ, 0, "NONE", "not compressed"))
@@ -107,38 +145,29 @@ def write_pin_wav(edges, duration_us):
     return output
 
 
-@cocotb.test()
-@cocotb.parametrize(double_speed=[0, 1])
-async def play_score(dut, double_speed):
-    await reset(dut)
+async def assert_quiet(dut, duration_us):
+    assert int(dut.uo_out.value) == 0
     edges = []
     capture = cocotb.start_soon(record_pin(dut, edges))
-    onset = await press(dut, double_speed)
-    quarter_us = 250_000 if double_speed else 500_000
-    duration_us = len(SCORE_HZ) * quarter_us
-    await Timer(100, unit="us")
-    # Keep start high beyond the end. Move the speed switch during A4.
-    dut.ui_in.value = ((1 - double_speed) << 1) | 1
-    await Timer(duration_us - 100 + 10_000, unit="us")
+    await Timer(duration_us, unit="us")
     capture.cancel()
-    assert int(dut.uo_out.value) == 0
-    assert int(dut.uio_out.value) == int(dut.uio_oe.value) == 0
-    relative = [(time - onset, level) for time, level in edges]
-    check_score(dut, relative, quarter_us)
-    if not double_speed:
-        path = write_pin_wav(relative, duration_us)
-        dut._log.info("Wrote normal-speed uo_out[7] capture to %s", path)
+    assert not edges, "Unexpected audio edge in idle"
 
-    # A second physical press restarts from A4. Abort it while the pin is
-    # high, then keep start held across reset release and check for silence.
-    await FallingEdge(dut.clk)
-    dut.ui_in.value = 0
-    await press(dut, double_speed)
+
+async def check_replay_and_reset(dut, double_speed, end_ps, windows):
+    pickup_us, half_us = first_note(windows)
+    edges = []
+    capture = cocotb.start_soon(record_pin(dut, edges))
+    onset_ps = await press(dut, double_speed)
+    assert onset_ps == end_ps + PS_PER_US   # First clock after the last busy clock.
+    await Timer(pickup_us + 2 * half_us, unit="us")
     await Timer(250, unit="ns")
+    capture.cancel()
+    compare_edges(
+        [(time - onset_ps, level) for time, level in edges],
+        [((pickup_us + n * half_us) * PS_PER_US, level) for n, level in enumerate((1, 0, 1))],
+    )
     assert int(dut.uo_out.value) == 0x80
-    for expected in (0, 0x80):
-        await Timer(1136, unit="us")
-        assert int(dut.uo_out.value) == expected, "Replay did not begin with A4"
     await FallingEdge(dut.clk)
     dut.rst_n.value = 0
     await RisingEdge(dut.clk)
@@ -146,29 +175,59 @@ async def play_score(dut, double_speed):
     assert int(dut.uo_out.value) == 0
     await FallingEdge(dut.clk)
     dut.rst_n.value = 1
-    mute_edges = []
-    mute = cocotb.start_soon(record_pin(dut, mute_edges))
-    await Timer(5000, unit="us")
-    mute.cancel()
-    assert not mute_edges, "Reset release retriggered a held start"
+    await assert_quiet(dut, pickup_us + 2 * half_us + 5)
 
 
 @cocotb.test()
 @cocotb.parametrize(double_speed=[0, 1])
-async def exact_end_of_last_note(dut, double_speed):
-    # E5 ends in a low half-cycle. There is no pin edge at the exact end.
-    # Probe the boundary with two fresh runs, testing the last busy clock
-    # and the first clock that can accept the next start.
-    duration_us = 1_000_000 if double_speed else 2_000_000
-    for clocks_past_end, expected in ((0, 0), (1, 0x80)):
-        await reset(dut)
-        await press(dut, double_speed)
-        await FallingEdge(dut.clk)
-        dut.ui_in.value = double_speed << 1
-        await Timer(duration_us + clocks_past_end - 1, unit="us")
-        dut.ui_in.value = (double_speed << 1) | 1
-        await RisingEdge(dut.clk)
-        await Timer(250, unit="ns")
-        assert int(dut.uo_out.value) == expected, (
-            f"Unexpected response to start at {duration_us + clocks_past_end} us"
-        )
+async def play_score(dut, double_speed):
+    windows = list(event_windows(read_score(), double_speed))
+    duration_us = windows[-1][3]
+    await reset(dut)
+    edges = []
+    capture = cocotb.start_soon(record_pin(dut, edges))
+    onset_ps = await press(dut, double_speed)
+    await FallingEdge(dut.clk)
+    dut.ui_in.value = ((1 - double_speed) << 1) | 1   # Change speed during playback.
+    await Timer(duration_us - 1, unit="us")
+    dut.ui_in.value = (1 - double_speed) << 1         # Release for the last busy clock.
+    await RisingEdge(dut.clk)
+    end_ps = get_sim_time(unit="ps")
+    assert end_ps == onset_ps + duration_us * PS_PER_US
+    await Timer(250, unit="ns")
+    capture.cancel()
+    assert int(dut.uo_out.value) == 0
+    assert int(dut.uio_out.value) == int(dut.uio_oe.value) == 0
+    relative = [(time - onset_ps, level) for time, level in edges]
+    check_score(dut, relative, windows)
+    if not double_speed:
+        path = write_pin_wav(relative, duration_us)
+        dut._log.info("Wrote normal-speed uo_out[7] capture to %s", path)
+    await check_replay_and_reset(dut, double_speed, end_ps, windows)
+
+
+@cocotb.test()
+@cocotb.parametrize(double_speed=[0, 1])
+async def reject_start_on_last_clock(dut, double_speed):
+    windows = list(event_windows(read_score(), double_speed))
+    pickup_us, half_us = first_note(windows)
+    await reset(dut)
+    await press(dut, double_speed)
+    await FallingEdge(dut.clk)
+    dut.ui_in.value = double_speed << 1
+    await Timer(windows[-1][3] - 1, unit="us")
+    dut.ui_in.value = (double_speed << 1) | 1
+    await RisingEdge(dut.clk)           # Last busy clock.
+    await Timer(250, unit="ns")
+    await assert_quiet(dut, pickup_us + 2 * half_us + 5)
+
+
+@cocotb.test()
+async def held_cue_plays_once(dut):
+    windows = list(event_windows(read_score(), double_speed=1))
+    pickup_us, half_us = first_note(windows)
+    await reset(dut)
+    await press(dut, double_speed=1)
+    await Timer(windows[-1][3], unit="us")
+    await Timer(250, unit="ns")
+    await assert_quiet(dut, pickup_us + 2 * half_us + 5)
