@@ -34,6 +34,9 @@ module melody_core (
             playing <= 1'b0;
             previous_start <= start;
             fast <= 1'b0;
+            tick_counter <= 17'd0;
+            ticks_left <= 4'd0;
+            half_counter <= 12'd0;
             audio <= 1'b0;
         end else if (ce) begin
             previous_start <= start;

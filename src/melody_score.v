@@ -14,12 +14,12 @@ module melody_score (
 );
     localparam EVENT_COUNT = 4;
     localparam INDEX_WIDTH = EVENT_COUNT > 1 ? $clog2(EVENT_COUNT) : 1;
-    localparam [INDEX_WIDTH-1:0] LAST_INDEX = EVENT_COUNT - 1;
+    localparam integer LAST_INDEX = EVENT_COUNT - 1;
     reg  [INDEX_WIDTH-1:0] index;
     wire [INDEX_WIDTH-1:0] next_index = last_event ? {INDEX_WIDTH{1'b0}} : index + 1'b1;
     // Present the next row before the event boundary so the pin can change on it.
     wire [INDEX_WIDTH-1:0] address = advance ? next_index : index;
-    assign last_event = index == LAST_INDEX;
+    assign last_event = index == LAST_INDEX[INDEX_WIDTH-1:0];
 
     always @(posedge clk) begin
         if (!rst_n)
