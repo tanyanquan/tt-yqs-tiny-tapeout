@@ -19,6 +19,7 @@ module flash_player (
 );
     localparam IDLE = 2'd0, COMMAND = 2'd1, RECEIVE = 2'd2, READY = 2'd3;
     reg [1:0] state;
+    reg select_n;
     reg previous_start, fast;
     reg [4:0] bit_index;
     reg [31:0] shift;
@@ -42,18 +43,22 @@ module flash_player (
     wire shifting = (state == COMMAND) || (state == RECEIVE);
     wire [9:0] ms_reload = fast ? 10'd499 : 10'd999;
 
-    assign cs_n = !rst_n || (state == IDLE);
+    // The NOR ends a read on any CS rising edge. A dedicated flop avoids
+    // combinational pulses as the controller changes between transfer states.
+    assign cs_n = !rst_n || select_n;
     assign mosi = (state == COMMAND) && shift[31];
 
     always @(posedge clk) begin
         if (!rst_n) begin
             state <= IDLE;
+            select_n <= 1'b1;
             sclk <= 1'b0;
             previous_start <= 1'b1; // A cue held through reset must be released.
         end else if (ce) begin
             previous_start <= start;
             if (cue) begin
                 state <= COMMAND;
+                select_n <= 1'b0;
                 shift <= {8'h03, song, 18'b0};
                 bit_index <= 5'd31;
                 fast <= double_speed;
@@ -69,6 +74,8 @@ module flash_player (
                 end
             end else if (take_record) begin
                 state <= stop_record ? IDLE : RECEIVE;
+                if (stop_record)
+                    select_n <= 1'b1;
             end
         end
     end
