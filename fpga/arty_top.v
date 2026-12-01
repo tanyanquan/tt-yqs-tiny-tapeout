@@ -1,5 +1,8 @@
 `default_nettype none
-module arty_top #(parameter USE_DIP_PMOD = 0) (
+module arty_top #(
+    parameter USE_DIP_PMOD = 0,
+    parameter MUSELAB_PMODS = 0
+) (
     input  wire       clk100,
     input  wire [3:0] btn,
     input  wire [3:0] sw,
@@ -11,8 +14,10 @@ module arty_top #(parameter USE_DIP_PMOD = 0) (
     (* ASYNC_REG = "TRUE" *) reg [3:0] btn_meta = 4'b0010, btn_sync = 4'b0010;
     (* ASYNC_REG = "TRUE" *) reg [3:0] sw_meta = 4'b0000, sw_sync = 4'b0000;
     (* ASYNC_REG = "TRUE" *) reg [7:0] dip_meta = 0, dip_sync = 0;
+    // MuseLab S1-S4 occupy JB7-JB10 and S5-S8 occupy JB1-JB4.
+    wire [7:0] dip_inputs = MUSELAB_PMODS ? {jb[3:0], jb[7:4]} : jb;
     always @(posedge clk100) begin
-        dip_meta <= jb;
+        dip_meta <= dip_inputs;
         dip_sync <= dip_meta;
         btn_meta <= btn;
         btn_sync <= btn_meta;
@@ -72,7 +77,9 @@ module arty_top #(parameter USE_DIP_PMOD = 0) (
     end
 
     wire [6:0] segments;
-    assign jc = {ja7_audio, segments};
+    wire [7:0] led_on = {ja7_audio, segments};
+    // MuseLab D0-D3 occupy JC7-JC10. All eight LEDs light on a low pin.
+    assign jc = MUSELAB_PMODS ? ~{led_on[3:0], led_on[7:4]} : led_on;
 
     melody_core player (
         .clk(clk100), .rst_n(rst_n), .ce(ce),
