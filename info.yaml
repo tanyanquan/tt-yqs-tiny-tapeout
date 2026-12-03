@@ -2,7 +2,7 @@
 project:
   title:        "Le Poisson Steve"
   author:       "Tan Yan Quan"
-  discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
+  discord:      "mr_wakyu"      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
   description:  "Built-in Le Poisson Steve melody and 63 additional song slots on an optional Tiny Tapeout QSPI Pmod"
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
   clock_hz:     1000000
@@ -11,7 +11,7 @@ project:
   tiles: "1x1"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 3x4 or 4x4
 
   # Your top module name must start with "tt_um_". Make it unique by including your github username:
-  top_module:  "tt_um_le_poisson_steve"
+  top_module:  "tt_um_tanyanquan_le_poisson_steve"
 
   # List your project's source files here.
   # Source files must be in ./src and you must list each source file separately, one per line.

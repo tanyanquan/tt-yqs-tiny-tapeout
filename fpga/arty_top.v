@@ -9,7 +9,12 @@ module arty_top #(
     input  wire [7:0] jb,
     output wire       ja7_audio,
     output wire [7:0] jc,
+`ifdef ARTY_ONBOARD_FLASH
+    output wire       qspi_cs,
+    inout  wire [3:0] qspi_dq
+`else
     inout  wire [7:0] jd
+`endif
 );
     // BTN1 starts asserted at configuration until two oscillator edges pass.
     (* ASYNC_REG = "TRUE" *) reg [3:0] btn_meta = 4'b0010, btn_sync = 4'b0010;
@@ -57,15 +62,52 @@ module arty_top #(
 
     wire [5:0] song = USE_DIP_PMOD ? dip_sync[7:2] : {2'b00, sw_sync};
     wire double_speed = USE_DIP_PMOD ? dip_sync[1] : btn_sync[2];
+    wire cs_n, mosi, sclk;
+`ifdef ARTY_ONBOARD_FLASH
+    // Consume a reserved cue even if the selector changes while S1 stays high.
+    reg [3:0] startup_edges = 0;
+    wire flash_ready = startup_edges[3];
+    reg previous_cue;
+    always @(posedge clk100) begin
+        if (!rst_n)
+            previous_cue <= 1'b1;
+        else if (ce)
+            previous_cue <= stable_cue;
+    end
+    wire playable = (song == 0) || (song >= 16);
+    wire start = stable_cue && !previous_cue && playable && flash_ready;
+    wire miso = qspi_dq[1];
+    assign qspi_dq = {2'b11, 1'bz, mosi};
+    assign qspi_cs = !flash_ready || cs_n;
+
+    // UG470: the first three USRCCLKO cycles after EOS switch the CCLK
+    // source. Supply four complete cycles with CS high before accepting cues.
+    wire eos;
+    (* ASYNC_REG = "TRUE" *) reg [1:0] eos_sync = 0;
+    always @(posedge clk100) begin
+        eos_sync <= {eos_sync[0], eos};
+        if (eos_sync[1] && ce && !flash_ready)
+            startup_edges <= startup_edges + 1'b1;
+    end
+    STARTUPE2 startup (
+        .EOS(eos), .CFGCLK(), .CFGMCLK(), .PREQ(),
+        .CLK(1'b0), .GSR(1'b0), .GTS(1'b0), .KEYCLEARB(1'b1),
+        .PACK(1'b0), .USRCCLKO(flash_ready ? sclk : startup_edges[0]),
+        .USRCCLKTS(1'b0), .USRDONEO(1'b1), .USRDONETS(1'b1)
+    );
+`else
+    wire start = stable_cue;
+    wire miso = jd[2];
+    assign jd = {4'b1111, sclk, 1'bz, mosi, cs_n};
+`endif
+
     // Flash changes MISO on the falling serial clock edge. Two fabric clocks
     // are 20 ns, well inside the 1 us to the next sampling edge.
     (* ASYNC_REG = "TRUE" *) reg miso_meta, miso_sync;
     always @(posedge clk100) begin
-        miso_meta <= jd[2];
+        miso_meta <= miso;
         miso_sync <= miso_meta;
     end
-    wire cs_n, mosi, sclk;
-    assign jd = {4'b1111, sclk, 1'bz, mosi, cs_n};
 
     wire [6:0] segments;
     wire [7:0] led_on = {ja7_audio, segments};
@@ -74,7 +116,7 @@ module arty_top #(
 
     flash_player player (
         .clk(clk100), .rst_n(rst_n), .ce(ce),
-        .start(stable_cue), .song(song), .double_speed(double_speed),
+        .start(start), .song(song), .double_speed(double_speed),
         .miso(miso_sync), .mosi(mosi), .sclk(sclk), .cs_n(cs_n),
         .audio(ja7_audio), .segments(segments)
     );

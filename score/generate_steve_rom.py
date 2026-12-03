@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from generate import SCORE, read_events
+from score_parser import SCORE, read_events
 from pack import encode_score
 
 

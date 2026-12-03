@@ -20,7 +20,7 @@ python3 score/pack.py -o build/songs.bin
 
 1. Plug the memory Pmod into **BIDIR** on a Tiny Tapeout demo board. Use the Tiny Tapeout Flasher to program and verify `songs.bin` at decimal offset **0**. This replaces the contents of the affected flash sectors. A shorter image preserves previously programmed slots beyond its end. [Official flash programming guide](https://tinytapeout.com/guides/configure-flash-qspi-pmod/)
 2. For playback, select the experimental design, run the project clock at **1 MHz**, and pulse reset with start low. Set `ui[7:2]` to the song number and `ui[1]` to 0 for normal tempo or 1 for double. Raise `ui[0]` to play. A second cue during playback is ignored. Reset stops playback.
-3. The display shows the current note letter and blanks during rests. An erased external slot stays silent. On the Arty A7, JD can stay empty for Steve. Plug the QSPI board into JD for songs 1–63. [Arty build and pinout](fpga/README.md)
+3. The display shows the current note letter and blanks during rests. An erased external slot stays silent. On the Arty A7, JD can stay empty for Steve. Use the QSPI board on JD for songs 1–63 or the Arty A7-100T onboard flash build for songs 16–63. [Arty build and pinout](fpga/README.md)
 
 ## Add a song
 
