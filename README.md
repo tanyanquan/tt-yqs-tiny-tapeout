@@ -26,7 +26,7 @@ python3 score/pack.py -o build/songs.bin
 
 ## Add a song
 
-Give each song a text file with one 4/4 bar per line. A bar totals 16 ticks. `E4:4` holds E for a quarter note, `R:2` inserts an eighth rest, and `~D4:14` ties D into the next bar.
+Give each song a text file with one 4/4 bar per line. A bar totals 16 musical ticks. After tempo conversion, each note or rest must span 2–65,534 duration units. The packer rejects one-unit events because that duration is reserved for PWM. A written sixteenth note still uses one musical tick. `E4:4` holds E for a quarter note, `R:2` inserts an eighth rest, and `~D4:14` ties D into the next bar.
 
 Write flats with a lowercase `b` and sharps with `#`. This one-bar score plays two pairs of notes.
 

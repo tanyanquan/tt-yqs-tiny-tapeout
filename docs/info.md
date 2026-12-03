@@ -2,7 +2,7 @@
 
 Song 0 is the complete eight-bar *Le Poisson Steve* lead. An on-chip ROM feeds the player directly, with flash chip-select high and the serial clock low throughout playback. The clock divider, note timer, display and speaker are shared with songs 1–63.
 
-Set the project clock to **16 MHz** for all playback. The player checks each flash record as it arrives. Letter A, duration 1 and a half-period from 40 through 160 together select PWM. Every other playable record, including every on-chip note, uses melody timing. The score packer rejects this reserved combination.
+Set the project clock to **16 MHz** for all playback. The player checks each flash record as it arrives. Letter A, duration 1 and a half-period from 40 through 160 together select PWM. Every other playable record, including every on-chip note, uses melody timing. The score packer reserves duration 1 exclusively for the PWM encoder. It accepts 2–65,534 units for every note or rest.
 
 A PWM tick is one project clock (62.5 ns). For melodies a four-bit counter enables the timers once every 16 clocks (1 µs). Every sounding record starts high and toggles after each half-period until the next record takes over. A long record makes a square wave. A short record can end after just one high pulse. Varying that pulse width from record to record produces PWM for the Audio Pmod's filter.
 

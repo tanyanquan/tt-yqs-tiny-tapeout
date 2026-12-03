@@ -30,8 +30,12 @@ def encode_score(path, bpm):
         # Round each absolute boundary so fractional tick lengths never accumulate drift.
         end_units = (93_750 * ticks_elapsed + bpm // 2) // bpm
         duration_units = end_units - previous_units
-        if not 1 <= duration_units <= 65_534:
-            raise ValueError(f"bar {bar}: {pitch} lasts {duration_units} units (expected 1 to 65534)")
+        # A single duration unit is reserved for PWM, even for a rest.
+        if duration_units == 1:
+            raise ValueError(f"bar {bar}: {pitch} rounds to 1 unit reserved for PWM, "
+                             "lengthen the event or lower the BPM")
+        if not 2 <= duration_units <= 65_534:
+            raise ValueError(f"bar {bar}: {pitch} lasts {duration_units} units (expected 2 to 65534)")
         half_period = 0
         letter = 0
         if midi is not None:
@@ -39,8 +43,6 @@ def encode_score(path, bpm):
             if half_period > 8191:
                 raise ValueError(f"bar {bar}: {pitch} exceeds the 13-bit half-period range")
             letter = "ABCDEFG".index(pitch[0]) + 1
-        if letter == 1 and duration_units == 1 and 40 <= half_period <= 160:
-            raise ValueError(f"bar {bar}: {pitch} uses a reserved PWM encoding, lengthen the note")
         word = (letter << 29) | (half_period << 16) | duration_units
         data.extend(word.to_bytes(4, "big"))
         previous_units = end_units
