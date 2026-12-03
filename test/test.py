@@ -333,7 +333,7 @@ async def check_builtin_song(dut, fast):
     recorder = cocotb.start_soon(record_audio(dut, edges))
     await start(dut, 0, fast)
     # The ROM presents event 0 on the clock after the cue, even if it is a rest.
-    onset = (get_sim_time(unit="ps") + CLOCK_PS) // 1000
+    onset = (int(get_sim_time(unit="ps")) + CLOCK_PS) // 1000
     await FallingEdge(dut.clk)
     # After the cue an unrelated switch setting must not change source or speed.
     dut.ui_in.value = (63 << 2) | (int(not fast) << 1) | 1
@@ -482,7 +482,7 @@ async def flashed_pickup_and_enharmonic_notes(dut):
     await start(dut, 3)
     # The first event starts after shifting the 32-bit header and 32-bit record
     # at 8 MHz, then installing that record on the following project clock.
-    first_event_ns = (get_sim_time(unit="ps") + 129 * CLOCK_PS) // 1000
+    first_event_ns = (int(get_sim_time(unit="ps")) + 129 * CLOCK_PS) // 1000
     pickup_ns = 2_560_000 if GATES else 124_960_000
     half_bar_ns = 20_000_000 if GATES else 1_000_000_000
     assert int(dut.uo_out.value) == 0
