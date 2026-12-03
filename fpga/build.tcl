@@ -37,8 +37,15 @@ set bitfile [file join $out arty-$variant.bit]
 if {$onboard} {
     set payload [file join $out songs.bin]
     set image [file join $out arty-$variant.mcs]
-    set python [auto_execok python3]
-    if {$python eq ""} { set python [auto_execok python] }
+    # Windows may resolve python3 to a Microsoft Store alias instead of Python.
+    set python {}
+    foreach interpreter {python python3} {
+        set candidate [auto_execok $interpreter]
+        if {$candidate ne "" && ![catch {exec {*}$candidate -c {import sys; sys.exit(sys.version_info.major != 3)}}]} {
+            set python $candidate
+            break
+        }
+    }
     if {$python eq ""} { error "Install Python 3 to pack the onboard library." }
     puts [exec {*}$python [file join $here ../score/pack.py] --onboard -o $payload {*}[lrange $argv 3 end]]
 }
@@ -56,6 +63,7 @@ synth_design {*}$synth_options -top arty_top -part $part -generic USE_DIP_PMOD=$
 opt_design
 place_design
 route_design
+report_drc -file [file join $out drc.rpt]
 report_utilization -file [file join $out utilization.rpt]
 report_timing_summary -file [file join $out timing.rpt]
 foreach delay_type {max min} {
@@ -71,5 +79,6 @@ if {$onboard} {
     }
     write_cfgmem -force -format mcs -size 16 -interface SPIx1 \
         -loadbit [list up 0x000000 $bitfile] -loaddata [list up 0x400000 $payload] $image
-    puts "Program and verify the combined flash image: $image"
+    puts [exec {*}$python [file join $here verify_mcs.py] $out {*}[lrange $argv 3 end]]
+    puts "Verified combined flash image: $image"
 }
