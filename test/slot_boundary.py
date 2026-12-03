@@ -18,7 +18,7 @@ def main():
         with wave.open(str(wav), "wb") as audio:
             audio.setparams((1, 2, 44_100, 0, "NONE", "NONE"))
             audio.writeframes(random.Random(6783).randbytes(14_500 * 2))
-        payload = encode_pwm(wav, slot=62)
+        payload = encode_pwm(wav, slot=62, display="spinner")
         if len(payload) != 4 * (65_760 + 1) or payload[-4:] != bytes(4):
             raise ValueError("Expected 65,760 PWM frames and a stop word")
         (Path(tmp) / "clip.bin").write_bytes(payload)

@@ -511,3 +511,38 @@ async def flashed_pickup_and_enharmonic_notes(dut):
     await at_ns(first_event_ns + 2 * half_bar_ns + 300)
     assert_quiet(dut)
     assert flash.addresses == [3 * SLOT_SIZE]
+
+
+@cocotb.test()
+async def display_at_16mhz(dut):
+    """Sweep all bitmaps independently of audio, with score and legacy neighbors."""
+    memory = {}
+    dut.uio_in.value = MISO
+    await reset(dut)
+    flash = SerialNor(dut, memory, miso_delay_ns=35)
+    cocotb.start_soon(flash.run())
+    for fast in (False, True):
+        frame = 80 if fast else 160
+        # E4's half-period has bit 8 set. It must remain a normal score.
+        data = event("E", 1517, 2)
+        for mask in range(128):
+            width = (frame // 2, 0, frame, 1)[mask % 4]
+            data += bytes([(mask << 1) | 1, width, 0, 1])
+        data += event("A", 0, 1) + event("C", 956, 2) + bytes(4)
+        store(memory, 9, data)
+        await start(dut, 9, fast)
+        await with_timeout(RisingEdge(dut.audio_pin), 12, "us")
+        await Timer(25, unit="ns")
+        assert int(dut.uo_out.value) == 0x80 | SEGMENTS["E"]
+        await Timer(32 * frame * CLOCK_PS, unit="ps")
+        for mask in range(128):
+            width = (frame // 2, 0, frame, 1)[mask % 4]
+            assert int(dut.uo_out.value) == mask | (0x80 if width else 0)
+            await Timer((frame - 1) * CLOCK_PS, unit="ps")
+            assert int(dut.uo_out.value) == mask | (0x80 if width == frame else 0)
+            await Timer(CLOCK_PS, unit="ps")
+        assert int(dut.uo_out.value) == SEGMENTS["A"]
+        await Timer(frame * CLOCK_PS, unit="ps")
+        assert int(dut.uo_out.value) == 0x80 | SEGMENTS["C"]
+        await Timer(32 * frame * CLOCK_PS, unit="ps")
+        assert_quiet(dut)

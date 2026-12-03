@@ -32,18 +32,24 @@ module flash_player (
     // high for the built-in score and low for the entire flash transaction.
     wire [31:0] record = select_n ? steve_record : shift;
     wire [2:0] next_letter = record[31:29];
-    wire [12:0] next_period = record[28:16];
+    // Bit 24 is a bitmap tag only on one-unit external records.
+    // This leaves all 13 pitch bits available to ordinary melodies.
+    wire bitmap = !select_n && shift[24] && (shift[15:0] == 16'd1);
+    wire [12:0] next_period = bitmap ? {5'b0, shift[23:16]} : record[28:16];
     wire [15:0] next_units = record[15:0];
     reg active_event;
     reg [15:0] units_left;
     reg [7:0] ticks_left;
     reg [12:0] half_period, half_left;
-    reg [2:0] letter;
-    // Only an external one-unit A with a width of 0..160 is PWM.
+    reg sounding;
+    reg [6:0] note_segments;
+    // Legacy PWM uses the A code and an untagged width of 0..160.
     // Decode the buffered flash word at load, before prefetch overwrites it.
-    wire next_pwm = !select_n && (shift[31:29] == 3'd1) &&
+    wire legacy_pwm = !select_n && (shift[31:29] == 3'd1) &&
                     (shift[15:0] == 16'd1) &&
                     (shift[28:16] <= 13'd160);
+    wire next_pwm = bitmap || legacy_pwm;
+    wire next_sound = next_pwm || (next_letter != 0);
     wire stop_record = (next_units == 16'd0) || (next_units == 16'hffff) ||
                        (!next_pwm && (next_letter != 0) && (next_period == 0));
     reg pwm;
@@ -112,7 +118,8 @@ module flash_player (
             phase <= 4'd0;
             pwm <= 1'b0;
             active_event <= 1'b0;
-            letter <= 0;
+            sounding <= 0;
+            segments <= 0;
             audio <= 1'b0;
             units_left <= 16'd0;
             ticks_left <= 8'd0;
@@ -123,8 +130,10 @@ module flash_player (
                 phase <= 4'd0;
                 pwm <= next_pwm;
                 active_event <= !stop_record;
-                letter <= stop_record ? 3'd0 : next_letter;
-                audio <= !stop_record && (next_letter != 0) && (next_period != 0);
+                // Capture before the SPI shift register starts the next word.
+                segments <= stop_record ? 7'd0 : (bitmap ? shift[31:25] : note_segments);
+                sounding <= next_sound;
+                audio <= !stop_record && next_sound && (next_period != 0);
                 half_period <= next_period;
                 half_left <= next_period;
                 units_left <= next_units;
@@ -140,7 +149,7 @@ module flash_player (
                     ticks_left <= ticks_left - 1'b1;
                 end
                 // PWM stays low after the first falling edge, even at width zero.
-                if (letter != 0 && (!pwm || audio)) begin
+                if (sounding && (!pwm || audio)) begin
                     if (half_left == 13'd1) begin
                         half_left <= half_period;
                         audio <= !audio;
@@ -153,15 +162,15 @@ module flash_player (
     end
 
     always @* begin
-        case (letter)
-            3'd1: segments = 7'h77; // A
-            3'd2: segments = 7'h7c; // b
-            3'd3: segments = 7'h39; // C
-            3'd4: segments = 7'h5e; // d
-            3'd5: segments = 7'h79; // E
-            3'd6: segments = 7'h71; // F
-            3'd7: segments = 7'h3d; // G
-            default: segments = 7'h00; // Rest or idle.
+        case (next_letter)
+            3'd1: note_segments = 7'h77; // A
+            3'd2: note_segments = 7'h7c; // b
+            3'd3: note_segments = 7'h39; // C
+            3'd4: note_segments = 7'h5e; // d
+            3'd5: note_segments = 7'h79; // E
+            3'd6: note_segments = 7'h71; // F
+            3'd7: note_segments = 7'h3d; // G
+            default: note_segments = 7'h00; // Rest or idle.
         endcase
     end
 endmodule

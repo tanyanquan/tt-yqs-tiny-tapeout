@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import wave
 
-from encode_pwm import encode_pwm
+from encode_pwm import display_track, encode_pwm
 
 
 class PwmTest(unittest.TestCase):
@@ -57,6 +57,24 @@ class PwmTest(unittest.TestCase):
         self.write(bytes([128]) * 65536, 200_000)
         with self.assertRaisesRegex(ValueError, "exceed"):
             encode_pwm(self.path, 63)
+
+    def test_display(self):
+        codes = bytes([125, 135, 75, 250, 125, 125, 125])
+        self.assertEqual(display_track(codes, 50, "mouth"), [64, 72, 92, 63, 92, 72, 64])
+        self.assertEqual(display_track(codes, 50, "vu"), [0, 8, 72, 73, 72, 8, 0])
+        self.assertEqual(display_track(bytes(31), 50, "spinner")[::5], [1, 2, 4, 8, 16, 32, 1])
+        self.write(bytes([128] * 882 + [255] * 882 + [128]), 44100)
+        for normal in (True, False):
+            legacy = encode_pwm(self.path, 1, normal)
+            block = 2000 if normal else 4000
+            for mode, masks in [("mouth", [64, 63, 92]), ("vu", [0, 73, 72]),
+                                ("blank", [0]*3), ("spinner", [1]*3)]:
+                data = encode_pwm(self.path, 1, normal, mode)
+                self.assertEqual(data[-4:], bytes(4))
+                for n in range(1, 4):
+                    self.assertEqual(data[n::4], legacy[n::4])
+                self.assertEqual(data[:-4:4], bytes((masks[i // block] << 1) | 1
+                                                   for i in range(len(legacy)//4 - 1)))
 
     def test_invalid_slot_or_wav(self):
         for slot in (-1, 0, 64):

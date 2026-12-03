@@ -111,7 +111,19 @@ python3 score/encode_pwm.py clip.wav --slot 1 --normal -o build/clip-100k.bin
 
 Choose **one** file for slot 1 and program it at byte **262144** (`0x040000`). The [Audio Pmod designer](https://github.com/MichaelBell/tt-audio-pmod) recommends at least 200 kHz. Match S2 to the file. Switching S2 alone changes playback speed and duty cycle. Both settings clock SPI at 8 MHz, so 100 kHz leaves more time between reads but gives each bit the same timing budget.
 
-A 20-second 200 kHz recording uses 16,000,004 bytes including the stop word. It replaces slots 1–62 and leaves slot 63 free. A clip has no intermediate stops. Selecting a later occupied slot starts partway through the audio, advancing 327.68 ms per slot at 200 kHz. The digit shows A throughout PWM playback.
+A 20-second 200 kHz recording uses 16,000,004 bytes including the stop word. It replaces slots 1–62 and leaves slot 63 free. A clip has no intermediate stops. Selecting a later occupied slot starts partway through the audio, advancing 327.68 ms per slot at 200 kHz. The default display is A, preserving existing clips byte for byte.
+
+### Animate the seven-segment display
+
+Build the player from this branch before using animated clips. Earlier hardware only understands the default `--display letter` format. Slot 0 and ordinary scores always show their note letters.
+
+```sh
+python3 score/encode_pwm.py clip.wav --slot 1 --display mouth -o build/singing.bin
+```
+
+Choose `mouth` (four mouth shapes), `vu` (zero to three horizontal bars), `spinner` (one clockwise step every 100 ms), or `blank` (A–G off). The audio pin still drives the decimal point. For the Arty onboard example use slot 18 and the [data-only programming steps](fpga/README.md#recorded-audio-in-slot-18).
+
+Python measures the normalized peak in 20 ms windows for mouth and VU. The display opens immediately and falls at most one level per window. Each four-byte frame carries its own bitmap, so audio timing, clip size and later-slot starts are unchanged. For custom animations see the [record layout](docs/info.md#flash-records).
 
 ### Maximum recording length
 
@@ -135,7 +147,7 @@ Each 256 KiB slot holds 65,536 four-byte records. Reserve one record at the end 
 
 The decimal point shares the audio pin, so it can glow during recorded silence. A change in average pin voltage between idle and PWM silence can cause a click at the start or end of playback.
 
-**Upgrading from older builds.** Repack millisecond-format scores or they will play 6.25 times too fast. Scores in 160 µs units remain compatible unless they contain a one-unit A with a half-period of 0–160 µs. The player decodes that combination as PWM. Lengthen such events before repacking. Re-encode older 50–100% recordings for the full 0–100% range. Start at low volume.
+**Upgrading from older builds.** Repack millisecond-format scores or they will play 6.25 times too fast. Scores in 160 µs units remain compatible except for one-unit events matching a legacy PWM word or having bit 24 set. These decode as PWM. Lengthen such events before repacking. Re-encode older 50–100% recordings for the full 0–100% range. Start at low volume.
 
 ## Verify a tapeout revision
 

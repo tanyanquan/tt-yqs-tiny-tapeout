@@ -50,12 +50,12 @@ module slot_boundary;
             if (cs_n !== 0 || out !== 0) $fatal(1, "Unexpected startup pins");
         end
         for (frame = 0; frame < FRAMES; frame = frame+1) begin
-            width = flash[frame][28:16];
-            if (width > 80 || flash[frame][31:29] !== 1 || flash[frame][15:0] !== 1)
+            width = flash[frame][23:16];
+            if (width > 80 || flash[frame][24] !== 1 || flash[frame][15:0] !== 1)
                 $fatal(1, "Invalid PWM word at frame %0d", frame);
             for (cycle = 0; cycle < 80; cycle = cycle+1) begin
                 @(negedge clk);
-                if (cs_n !== 0 || out !== {cycle < width, 7'h77})
+                if (cs_n !== 0 || out !== {cycle < width, (7'd1 << (frame / 20000))})
                     $fatal(1, "Frame %0d cycle %0d width %0d got %h CS# %b",
                            frame, cycle, width, out, cs_n);
             end

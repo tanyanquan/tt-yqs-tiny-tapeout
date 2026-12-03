@@ -10,17 +10,19 @@ An optional Tiny Tapeout QSPI Pmod supplies scores and recordings in slots 1–6
 | `ui_in[1]` | Low for normal score tempo or 100 kHz PWM, high for double tempo or 200 kHz PWM |
 | `ui_in[2]` to `ui_in[7]` | Slot selection, with weights 1, 2, 4, 8, 16 and 32 respectively |
 
-Set slot and speed before the cue. The chip latches both when it accepts start. The two-stage synchronizer passes switch bounce, so use a clean edge for short clips or empty slots. The display shows the written note letter, blanks on rests and idle, and shows A for PWM.
+Set slot and speed before the cue. The chip latches both when it accepts start. The two-stage synchronizer passes switch bounce, so use a clean edge for short clips or empty slots. The display shows the written note letter, blanks on rests and idle, and shows A or an embedded animation for PWM.
 
 ### Flash records
 
-Each record is a big-endian four-byte word. Letter A, duration 1 and width 0–160 select PWM. The score packer reserves duration 1. A note or rest lasts 2–65,534 units, up to 10.48544 seconds at normal speed.
+Each record is a big-endian four-byte word. Legacy PWM uses letter A, duration 1 and width 0–160. Animated PWM uses duration 1 and bit 24 set. The score packer reserves duration 1. A note or rest lasts 2–65,534 units, up to 10.48544 seconds at normal speed.
 
-| Bits | Square-wave score | PWM recording |
+| Bits | Square-wave score | Legacy PWM |
 | --- | --- | --- |
 | 31–29 | 0 for a rest, 1–7 for A–G | 1 |
 | 28–16 | Half-period in µs, 0 for a rest | High time in 62.5 ns clocks |
 | 15–0 | Duration in units of 160 µs or 80 µs | 1 frame |
+
+For animated PWM, bits 31–25 directly drive segments G through A (bit 25 lights A), bit 24 is 1, bits 23–16 hold the pulse width and bits 15–0 are 1. Pack a frame as `(mask << 25) | (1 << 24) | (width << 16) | 1`. All 128 masks work, including blank. For example, `81 28 00 01` lights only G at 200 kHz silence. The player holds the mask until the next frame. Bit 24 remains part of the pitch for multi-unit notes. Use `--display mouth`, `vu`, `spinner` or `blank` with the WAV encoder. Only the default `letter` format works on earlier players.
 
 A four-bit counter advances the melody timers every 16 clocks. Pitch and duration are independent. The opening E4, `A5 ED 0C 35`, toggles every 1,517 µs for 500 ms at normal tempo or 250 ms at double tempo. Db4 and C#4 share a pitch and display d and C respectively.
 

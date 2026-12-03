@@ -13,7 +13,7 @@ make -C test -B SIM=icarus
 python -m cocotb_tools.check_results test/results.xml
 ```
 
-Expect seven cocotb tests through the Tiny Tapeout pins and eleven Python tests covering the encoders and diagnostic image. Allow several minutes for the two complete Steve playbacks, which alone simulate 384 million clock cycles. The [test workflow](../.github/workflows/test.yaml) also builds the demo scores. Its `test-results` artifact contains the WAV, FST trace and XML report. The separate `qspi-song-library` artifact contains the flash image.
+Expect eight cocotb tests through the Tiny Tapeout pins and twelve Python tests covering the encoders and diagnostic image. Allow several minutes for the two complete Steve playbacks, which alone simulate 384 million clock cycles. The [test workflow](../.github/workflows/test.yaml) also builds the demo scores. Its `test-results` artifact contains the WAV, FST trace and XML report. The separate `qspi-song-library` artifact contains the flash image.
 
 ## Listen to Steve
 
@@ -28,11 +28,12 @@ The WAV contains 16 seconds of the built-in square-wave melody, starting on E4. 
 
 ## Check PWM and SPI quickly
 
-Run the two PWM cases separately to avoid replaying the entire song. Each invocation replaces `test/results.xml` and `test/tb.fst`.
+Run the three PWM cases separately to avoid replaying the entire song. Each invocation replaces `test/results.xml` and `test/tb.fst`.
 
 ```sh
 make -C test -B SIM=icarus COCOTB_TEST_FILTER=pwm_stream_at_16mhz
 make -C test -B SIM=icarus COCOTB_TEST_FILTER=mixed_records_at_16mhz
+make -C test -B SIM=icarus COCOTB_TEST_FILTER=display_at_16mhz
 ```
 
 Every RTL invocation also checks the score and PWM encoders. Run those tests alone with `python -m unittest discover -s score -v`. To inspect the most recent pin trace, run `(cd test && gtkwave tb.fst tb.gtkw)`. The trace includes the input, output and bidirectional buses, output enables and reset. The free-running clock is omitted to keep the file small.
@@ -45,7 +46,7 @@ This RTL test needs only Python 3.11 and Icarus Verilog. Run it separately from 
 python test/slot_boundary.py
 ```
 
-The runner generates a repeatable 44.1 kHz PCM waveform, encodes it with the production 200 kHz encoder and starts a single SPI read at `0xF80000`. The flash model delays MISO by 35 ns after falling SCK. The test checks the audio pin and display for all 5,260,800 clocks of the 65,760 frames, including 224 frames beyond the slot boundary at `0xFC0000`. It also checks output enables, chip selects, the read length and return to idle with start held high. Temporary files are removed after the run.
+The runner generates a repeatable 44.1 kHz PCM waveform, encodes it with the production 200 kHz encoder and starts a single SPI read at `0xF80000`. The flash model delays MISO by 35 ns after falling SCK. The test checks the audio pin and the encoded spinner against its 100 ms step schedule for all 5,260,800 clocks of the 65,760 frames, including 224 frames beyond the slot boundary at `0xFC0000`. It also checks output enables, chip selects, the read length and return to idle with start held high. Temporary files are removed after the run.
 
 ## What the RTL tests verify
 
@@ -58,6 +59,7 @@ The testbench drives one 16 MHz project clock. A simulated mode-0 SPI NOR accept
 | `exact_boundaries_and_recue` | Slot 63 starts at `0xFC0000`. Note and rest lengths halve at double tempo without pitch changes. A held cue plays once. Changing switches mid-song has no effect. |
 | `flashed_pickup_and_enharmonic_notes` | The packed RTL example starts with a 124.96 ms rest. Db4 and C#4 share a 1,804 µs half-period and display `d` and `C` respectively. |
 | `pwm_stream_at_16mhz` | A continuous read with 35 ns simulated MISO delay after falling SCK covers widths 1–79 at 200 kHz and 1–159 at 100 kHz. Each pulse and the final stop are timed at the pins. |
+| `display_at_16mhz` | All 128 segment masks at both speeds with score and legacy PWM transitions, including blank with sound and lit with zero width. |
 | `mixed_records_at_16mhz` | Notes, rests and PWM share one transaction. Repeated 0% and 100% frames, one-clock pulses and the 160/161 width boundary exercise the decoder. A zero-width PWM frame continues playback. |
 | `erased_invalid_and_reset` | Empty, erased and malformed records stop playback. Reset silences the chip mid-address and mid-note. Start held through reset needs a new edge. Deselecting the project releases the bidirectional drivers. |
 

@@ -37,7 +37,35 @@ def mono_samples(wav):
         remaining -= count
 
 
-def encode_pwm(path, slot, normal=False):
+DISPLAYS = ("letter", "mouth", "vu", "spinner", "blank")
+
+
+def display_track(codes, rate, display):
+    """One segment mask per 20 ms of normalized audio, bit 0 = segment A."""
+    if display not in DISPLAYS:
+        raise ValueError(f"unknown display: {display}")
+    masks = []
+    level = 0
+    for block in range((len(codes) * 50 + rate - 1) // rate):
+        if display == "spinner":
+            mask = 1 << ((block // 5) % 6)
+        elif display == "blank":
+            mask = 0
+        elif display == "letter":
+            mask = 0x77
+        else:
+            start = block * rate // 50
+            end = max(start + 1, (block + 1) * rate // 50)
+            peak = max(abs(x - 125) for x in codes[start:end])
+            # Immediate attack, decay at most one level per 20 ms.
+            level = max(level - 1, (peak >= 6) + (peak >= 35) + (peak >= 85))
+            shapes = (0x40, 0x48, 0x5c, 0x3f) if display == "mouth" else (0, 8, 0x48, 0x49)
+            mask = shapes[level]
+        masks.append(mask)
+    return masks
+
+
+def encode_pwm(path, slot, normal=False, display="letter"):
     """Return a compact big-endian payload, including exactly one stop word."""
     if not 1 <= slot < SLOT_COUNT:
         raise ValueError("choose an external start slot from 1 through 63")
@@ -56,6 +84,7 @@ def encode_pwm(path, slot, normal=False):
         peak = max(map(abs, mono_samples(wav))) or 1
         wav.rewind()
         codes = bytearray(round(125 + 125 * x / peak) for x in mono_samples(wav))
+    masks = display_track(codes, rate, display)
     codes.append(codes[-1])  # Hold the final sample until its interval ends.
 
     # Full range: codes 0/125/250 mean 0/50/100 percent duty.
@@ -67,7 +96,11 @@ def encode_pwm(path, slot, normal=False):
         left, frac = divmod(i * rate, carrier)
         sample = codes[left] * (carrier - frac) + codes[left + 1] * frac
         width, residual = divmod(sample * ticks + residual, scale)
-        struct.pack_into(">I", payload, 4 * i, 0x20000001 | (width << 16))
+        # Keep the legacy default byte-for-byte. Bit 24 tags custom frames.
+        if i % (carrier // 50) == 0:
+            mask = masks[i // (carrier // 50)]
+            header = 0x20 if display == "letter" else (mask << 1) | 1
+        struct.pack_into(">BBBB", payload, 4 * i, header, width, 0, 1)
     payload.extend(END)
     return payload
 
@@ -76,13 +109,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("wav", type=Path, help="PCM WAV, downmixed and peak-normalized")
     parser.add_argument("--slot", type=int, required=True, help="start selector (1–63)")
+    parser.add_argument("--display", choices=DISPLAYS, default="letter",
+                        help="seven-segment animation (default: legacy letter A)")
     parser.add_argument("--normal", action="store_true", help="100 kHz with S2 OFF")
     parser.add_argument("-o", "--output", type=Path, required=True)
     args = parser.parse_args()
     try:
         if args.output.resolve() == args.wav.resolve():
             raise ValueError("choose an output different from the input WAV")
-        data = encode_pwm(args.wav, args.slot, args.normal)
+        data = encode_pwm(args.wav, args.slot, args.normal, args.display)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_bytes(data)
     except (EOFError, OSError, ValueError, wave.Error) as exc:
