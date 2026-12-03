@@ -15,12 +15,7 @@ module tb ();
 
   // Wire up the inputs and outputs:
   reg clk = 1'b0;
-  reg pwm_clock = 1'b0;
-  always begin
-    if (pwm_clock) #31.25;  // 16 MHz for short PWM streams
-    else #500;              // 1 MHz for melody scores
-    clk = ~clk;
-  end
+  always #31.25 clk = ~clk;  // One 16 MHz clock for all sources.
   reg rst_n;
   reg ena;
   reg [7:0] ui_in;

@@ -17,6 +17,7 @@ VERILOG_SOURCES += $(addprefix $(SRC_DIR)/,$(PROJECT_SOURCES))
 else
 
 # Gate level simulation:
+export GATES
 SIM_BUILD				= sim_build/gl
 COMPILE_ARGS    += -DGL_TEST
 COMPILE_ARGS    += -DFUNCTIONAL
@@ -50,5 +51,5 @@ ifneq ($(GATES),yes)
 .PHONY: check-encoders
 sim: check-encoders
 check-encoders:
-	python3 -m unittest discover -s ../score
+	$(PYTHON_BIN) -m unittest discover -s ../score
 endif

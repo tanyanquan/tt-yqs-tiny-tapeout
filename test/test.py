@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Pin-level tests of the built-in Steve score and the external SPI song library."""
 
+import os
 import subprocess
 import sys
 import tempfile
@@ -23,6 +24,8 @@ MISO = 0x04
 SCK = 0x08
 NS_PER_SECOND = 1_000_000_000
 SAMPLE_RATE = 48_000
+CLOCK_PS = 62_500
+GATES = os.environ.get("GATES") == "yes"
 
 
 class SerialNor:
@@ -165,7 +168,6 @@ async def exact_boundaries_and_recue(dut):
 async def pwm_stream_at_16mhz(dut):
     """Measure every pulse in a continuous 8 MHz SPI read at both speeds."""
     memory = {}
-    clock_ps = 62_500
     cases = [(6, 80), (7, 160)]
     widths = {}
     for slot, frame in cases:
@@ -175,7 +177,6 @@ async def pwm_stream_at_16mhz(dut):
                         frame * 3 // 4, frame // 2 + 1, frame - 2] * 5
         store(memory, slot, b"".join(event("A", w, 1) for w in widths[slot]) + bytes(4))
 
-    dut.pwm_clock.value = 1
     dut.uio_in.value = MISO
     await reset(dut)
     flash = SerialNor(dut, memory)
@@ -183,24 +184,69 @@ async def pwm_stream_at_16mhz(dut):
     for slot, frame in cases:
         await start(dut, slot, fast=(frame == 80))
         cue = get_sim_time(unit="ps")
-        onset = cue + 129 * clock_ps  # 32 command/address bits + 32 data bits, then load
+        onset = cue + 129 * CLOCK_PS  # 32 command/address bits + 32 data bits, then load
         for i, width in enumerate(widths[slot]):
-            expected = onset + i * frame * clock_ps
+            expected = onset + i * frame * CLOCK_PS
             await with_timeout(RisingEdge(dut.audio_pin), 12, "us")
             assert abs(get_sim_time(unit="ps") - expected) < 20_000, (frame, i)
             await with_timeout(FallingEdge(dut.audio_pin), 11, "us")
-            assert abs(get_sim_time(unit="ps") - expected - width * clock_ps) < 20_000, (frame, i, width)
+            assert abs(get_sim_time(unit="ps") - expected - width * CLOCK_PS) < 20_000, (frame, i, width)
             assert int(dut.uo_out.value) & 0x7F == SEGMENTS["A"]
         await with_timeout(RisingEdge(dut.flash_cs_n), 6, "us")
-        end = onset + len(widths[slot]) * frame * clock_ps
+        end = onset + len(widths[slot]) * frame * CLOCK_PS
         assert abs(get_sim_time(unit="ps") - end) < 20_000
         await Timer(25, unit="ns")
         assert_quiet(dut)
         await Timer(20, unit="us")  # Held start must not issue a second command.
         assert_quiet(dut)
     assert flash.addresses == [slot * SLOT_SIZE for slot, _ in cases]
-    dut.pwm_clock.value = 0
-    await ClockCycles(dut.clk, 3)
+
+
+@cocotb.test()
+async def mixed_records_at_16mhz(dut):
+    """Check both inclusive bounds and every near miss in one SPI read."""
+    # Widths just outside 40..160, another letter, and a two-unit A
+    # must all use score timing. A full-duty pulse stays high to its end.
+    records = [
+        ("A", 39, 1, 16), ("A", 40, 1, 1), ("A", 160, 1, 1),
+        ("R", 0, 1, 16), ("A", 161, 1, 16), ("A", 60, 1, 1),
+        ("B", 60, 1, 16), ("A", 60, 2, 16), ("A", 60, 1, 1),
+    ]
+    memory = {}
+    store(memory, 8, b"".join(event(l, w, n) for l, w, n, _ in records) + bytes(4))
+    dut.uio_in.value = MISO
+    await reset(dut)
+    flash = SerialNor(dut, memory)
+    cocotb.start_soon(flash.run())
+    for fast in (False, True):
+        edges = []
+        monitor = cocotb.start_soon(record_audio(dut, edges))
+        await start(dut, 8, fast)
+        onset = get_sim_time(unit="ps") + 129 * CLOCK_PS
+        elapsed = 0
+        expected = []
+        level = 0
+        for letter, width, units, scale in records:
+            clocks = (80 if fast else 160) * units * scale
+            if level != int(letter != "R"):
+                level ^= 1
+                expected.append((elapsed, level))
+            if width:
+                for offset in range(width * scale, clocks, width * scale):
+                    level ^= 1
+                    expected.append((elapsed + offset, level))
+            elapsed += clocks
+        if level:
+            expected.append((elapsed, 0))
+        await with_timeout(RisingEdge(dut.flash_cs_n), 2, "ms")
+        assert abs(get_sim_time(unit="ps") - onset - elapsed * CLOCK_PS) < 20_000
+        await Timer(25, unit="ns")
+        assert_quiet(dut)
+        monitor.cancel()
+        assert len(edges) == len(expected) + 1, edges
+        for (ns, bit), (tick, want) in zip(edges[1:], expected):
+            assert bit == want and abs(ns * 1000 - onset - tick * CLOCK_PS) < 20_000, (ns, tick)
+    assert flash.addresses == [8 * SLOT_SIZE] * 2
 
 
 @cocotb.test()
@@ -225,7 +271,7 @@ async def erased_invalid_and_reset(dut):
         assert_quiet(dut)
 
     await start(dut, 3)
-    await Timer(18, unit="us")  # Reset while transmitting the address.
+    await Timer(2, unit="us")  # Reset while transmitting the address at 8 MHz.
     assert not int(dut.uio_out.value) & FLASH_CS
     await reset(dut, controls=(3 << 2) | 1)
     await Timer(300, unit="us")
@@ -285,12 +331,25 @@ async def check_builtin_song(dut, fast):
     bus_guard = cocotb.start_soon(forbid_flash_access(dut))
     edges = []
     recorder = cocotb.start_soon(record_audio(dut, edges))
-    cue_ns = await start(dut, 0, fast)
+    await start(dut, 0, fast)
     # The ROM presents event 0 on the clock after the cue, even if it is a rest.
-    onset = cue_ns + 1_000
+    onset = (get_sim_time(unit="ps") + CLOCK_PS) // 1000
     await FallingEdge(dut.clk)
     # After the cue an unrelated switch setting must not change source or speed.
     dut.ui_in.value = (63 << 2) | (int(not fast) << 1) | 1
+
+    if GATES:
+        # The full 384 million melody cycles run at RTL. Exercise the
+        # actual ROM, first divider reloads and reset at gate level.
+        await at_ns(onset + 25)
+        assert int(dut.uo_out.value) == 0x80 | SEGMENTS["E"]
+        await with_timeout(FallingEdge(dut.audio_pin), 2, "ms")
+        assert abs(get_sim_time(unit="ns") - onset - 1_517_000) < 20
+        await check_pitch(dut, 1517)
+        await reset(dut)
+        recorder.cancel()
+        bus_guard.cancel()
+        return
 
     # Derive event boundaries from the human-written score, independently of
     # either ROM generator or flash packing. Coalesce the D4 across bars 4–5.
@@ -308,7 +367,7 @@ async def check_builtin_song(dut, fast):
     elapsed_ticks = 0
 
     def boundary_ns(ticks):
-        # Round absolute sixteenth-note boundaries to 160-clock units at
+        # Round absolute sixteenth-note boundaries to 160 us units at
         # 120 BPM. Rounding each duration separately would accumulate drift.
         units = (ticks * 93_750 + 60) // 120
         return units * (80_000 if fast else 160_000)
@@ -358,8 +417,11 @@ async def builtin_steve_without_flash(dut):
     # No model drives MISO. A missing peripheral must have no effect on slot 0.
     dut.uio_in.value = "00000Z00"
     await reset(dut)
-    STEVE_WAV.unlink(missing_ok=True)
+    if not GATES:
+        STEVE_WAV.unlink(missing_ok=True)
     await check_builtin_song(dut, fast=False)
+    if GATES:
+        return
     with wave.open(str(STEVE_WAV), "rb") as wav:
         assert (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) == (1, 1, 48_000)
         assert wav.getnframes() == 768_000
@@ -405,7 +467,10 @@ async def flashed_pickup_and_enharmonic_notes(dut):
         score = Path(tmp) / "pickup.txt"
         image = Path(tmp) / "slot3.bin"
         score.write_text("R:1 Db4:7 C#4:8\n", encoding="ascii")
-        subprocess.run([sys.executable, str(SCORE_DIR / "pack.py"), "--slot", "3",
+        # Use a short packed bar for gate simulation, still long enough to
+        # measure both pitches. At 6000 BPM each sixteenth is 2.5 ms.
+        bpm = 6000 if GATES else 120
+        subprocess.run([sys.executable, str(SCORE_DIR / "pack.py"), "--slot", "3", "--bpm", str(bpm),
                         "-o", str(image), str(score)], check=True)
         memory = {}
         store(memory, 3, image.read_bytes())
@@ -414,21 +479,23 @@ async def flashed_pickup_and_enharmonic_notes(dut):
     await reset(dut)
     flash = SerialNor(dut, memory)
     cocotb.start_soon(flash.run())
-    cue_ns = await start(dut, 3)
+    await start(dut, 3)
     # The first event starts after shifting the 32-bit header and 32-bit record
-    # at 500 kHz, then installing that record on the following project clock.
-    first_event_ns = cue_ns + 129_000
+    # at 8 MHz, then installing that record on the following project clock.
+    first_event_ns = (get_sim_time(unit="ps") + 129 * CLOCK_PS) // 1000
+    pickup_ns = 2_560_000 if GATES else 124_960_000
+    half_bar_ns = 20_000_000 if GATES else 1_000_000_000
     assert int(dut.uo_out.value) == 0
     await with_timeout(RisingEdge(dut.audio_pin), 126, "ms")
-    assert abs(int(get_sim_time(unit="ns")) - first_event_ns - 124_960_000) < 200
+    assert abs(int(get_sim_time(unit="ns")) - first_event_ns - pickup_ns) < 20
     await Timer(200, unit="ns")
     assert int(dut.uo_out.value) & 0x7F == SEGMENTS["D"]
     await check_pitch(dut, 1804)
-    await at_ns(first_event_ns + 1_000_000_000 - 300)
+    await at_ns(first_event_ns + half_bar_ns - 300)
     assert int(dut.uo_out.value) & 0x7F == SEGMENTS["D"]
-    await at_ns(first_event_ns + 1_000_000_000 + 300)
+    await at_ns(first_event_ns + half_bar_ns + 300)
     assert int(dut.uo_out.value) & 0x7F == SEGMENTS["C"]
     await check_pitch(dut, 1804)
-    await at_ns(first_event_ns + 2_000_000_000 + 300)
+    await at_ns(first_event_ns + 2 * half_bar_ns + 300)
     assert_quiet(dut)
     assert flash.addresses == [3 * SLOT_SIZE]
