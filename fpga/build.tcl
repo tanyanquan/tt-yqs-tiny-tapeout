@@ -1,8 +1,10 @@
 # From a Vivado-enabled shell in the repository root:
 # vivado -mode batch -source fpga/build.tcl -tclargs 35T
 # vivado -mode batch -source fpga/build.tcl -tclargs 100T
-if {$argc < 1 || $argc > 2} {
-    error "Usage: build.tcl 35T|100T ?dip|muselab?"
+# vivado -mode batch -source fpga/build.tcl -tclargs 100T muselab onboard
+set onboard [expr {$argc >= 3}]
+if {$argc < 1 || ($onboard && [lindex $argv 2] ne "onboard")} {
+    error "Usage: build.tcl 35T|100T ?dip|muselab? ?onboard ?scores ...??"
 }
 set variant [string toupper [lindex $argv 0]]
 switch -- $variant {
@@ -14,7 +16,7 @@ set here [file dirname [file normalize [info script]]]
 set out [file normalize [file join build arty-flash-$variant]]
 set use_dip 0
 set muselab 0
-if {$argc == 2} {
+if {$argc >= 2} {
     set profile [lindex $argv 1]
     switch -- $profile {
         dip { }
@@ -24,11 +26,33 @@ if {$argc == 2} {
     set use_dip 1
     append out -$profile
 }
+if {$onboard} {
+    if {$variant ne "100T"} {
+        error "Onboard flash is supported on the Arty A7-100T."
+    }
+    append out -onboard
+}
 file mkdir $out
+set bitfile [file join $out arty-$variant.bit]
+if {$onboard} {
+    set payload [file join $out songs.bin]
+    set image [file join $out arty-$variant.mcs]
+    set python [auto_execok python3]
+    if {$python eq ""} { set python [auto_execok python] }
+    if {$python eq ""} { error "Install Python 3 to pack the onboard library." }
+    puts [exec {*}$python [file join $here ../score/pack.py] --onboard -o $payload {*}[lrange $argv 3 end]]
+}
 create_project -in_memory -part $part
 read_verilog [list [file join $here ../src/steve_rom.v] [file join $here ../src/flash_player.v] [file join $here arty_top.v]]
 read_xdc [file join $here arty_a7.xdc]
-synth_design -top arty_top -part $part -generic USE_DIP_PMOD=$use_dip -generic MUSELAB_PMODS=$muselab
+if {$onboard} {
+    set synth_options [list -verilog_define ARTY_ONBOARD_FLASH]
+    read_xdc [file join $here onboard.xdc]
+} else {
+    set synth_options {}
+    read_xdc [file join $here jd.xdc]
+}
+synth_design {*}$synth_options -top arty_top -part $part -generic USE_DIP_PMOD=$use_dip -generic MUSELAB_PMODS=$muselab
 opt_design
 place_design
 route_design
@@ -40,4 +64,12 @@ foreach delay_type {max min} {
         error "See $out/timing.rpt for the failing $delay_type timing check."
     }
 }
-write_bitstream -force [file join $out arty-$variant.bit]
+write_bitstream -force $bitfile
+if {$onboard} {
+    if {[file size $bitfile] > 0x400000 || [file size $payload] != 0xc00000} {
+        error "Expected up to 4 MiB of configuration and exactly 12 MiB of songs."
+    }
+    write_cfgmem -force -format mcs -size 16 -interface SPIx1 \
+        -loadbit [list up 0x000000 $bitfile] -loaddata [list up 0x400000 $payload] $image
+    puts "Program and verify the combined flash image: $image"
+}

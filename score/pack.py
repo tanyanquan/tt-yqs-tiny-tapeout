@@ -1,6 +1,6 @@
 """Build a flash image for the experimental player. Positional scores occupy slots
 in order starting at zero. Use '-' for the built-in slot zero and for any
-unused external slots.
+unused external slots. With --onboard the first score goes in slot 16.
 Each score has one 4/4 bar per line, e.g. 'E4:4 G4:4 A4:4 R:4'. A tick is a
 sixteenth note. Prefix a pitch with '~' to continue it across a bar line.
 """
@@ -74,13 +74,27 @@ def main():
     parser.add_argument("scores", nargs="*", type=Path, metavar="SCORE",
                         help="files in slot order, starting with '-' for built-in Steve")
     parser.add_argument("--bpm", type=int, default=120, help="quarter notes per minute (default 120)")
-    parser.add_argument("--slot", type=int, metavar="N",
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--onboard", action="store_true",
+                      help="Arty flash payload at 0x400000, scores start at slot 16")
+    mode.add_argument("--slot", type=int, metavar="N",
                         help="produce a compact single-song update for slot N (1–63)")
     parser.add_argument("-o", "--output", type=Path, required=True, help="output binary")
     args = parser.parse_args()
-    paths = [None if path == Path("-") else path for path in args.scores] or DEMO_SCORES
+    paths = [None if path == Path("-") else path for path in args.scores]
     try:
-        if args.slot is None:
+        if args.onboard:
+            first = 16
+            paths = paths or DEMO_SCORES[1:]
+            if len(paths) > SLOT_COUNT - first or not any(paths):
+                raise ValueError("provide 1 to 48 onboard scores for slots 16 through 63")
+            flash_offset = first * SLOT_BYTES
+            packed = build_image([None] * first + paths, args.bpm)
+            # Include erased slots so rebuilding with fewer songs clears old music.
+            image = packed[flash_offset:].ljust(SLOT_COUNT * SLOT_BYTES - flash_offset, b"\xff")
+            entries = enumerate(paths, start=first)
+        elif args.slot is None:
+            paths = paths or DEMO_SCORES
             image = build_image(paths, args.bpm)
             entries = enumerate(paths[1:], start=1)
             flash_offset = 0
