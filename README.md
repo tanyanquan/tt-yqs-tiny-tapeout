@@ -13,6 +13,18 @@ An optional 16 MiB QSPI Pmod adds 63 starting addresses for scores and full-rang
 3. Set all eight inputs low, pulse active-low reset, then raise `ui_in[0]`. The digit shows E. Leave start high to check that playback stops after one pass.
 4. Lower start, set `ui_in[1]` high and raise start again. Steve now lasts 8 seconds at the same pitch. Reset stops playback on the next clock edge. A start held through reset needs a fresh low-to-high transition.
 
+For the ETR board’s physical DIP switches, add or update this section in the board’s `config.ini`. The [firmware](https://github.com/TinyTapeout/tt-micropython-firmware/blob/main/src/ttboard/demoboard.py) stops the project clock if a project section omits `clock_frequency`.
+
+```ini
+[tt_um_tanyanquan_le_poisson_steve]
+mode = ASIC_MANUAL_INPUTS
+clock_frequency = 16000000
+uio_oe_pico = 0
+start_in_reset = no
+```
+
+Restart the board, select the project and pulse reset with start low. The ASIC synchronizes start through two flip-flops. Mechanical bounce can cue again if an empty slot or very short clip finishes before the switch settles. Use a clean edge for those tests. The Arty wrapper requires a stable 10 ms release and a stable 10 ms press.
+
 For a preview without hardware, download **test-results** from a successful [test run](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/workflows/test.yaml) and play `eight-bars.wav`. The WAV contains the simulated pin output. The repository includes no backing track or recorded song.
 
 ## Select a song
@@ -51,6 +63,10 @@ With power off, fit the memory Pmod on **BIDIR**. Use the [Tiny Tapeout Flasher]
 
 **Never write the external image at address zero on the Arty’s onboard flash.** That address contains the boot bitstream. Verify the programmed range, disconnect the flasher and return to playback mode. A blank slot reads as erased flash and stops. With no flash attached, use slot 0 only.
 
+**Slots set the starting address only.** The player reads continuously across slot boundaries. End custom streams with `00 00 00 00`, as both encoders do. Without a stop, playback can run into another song or wrap to address zero on a flash that supports wraparound. On the Arty this could expose the boot data to playback even though the wrapper blocks direct cues into that region.
+
+For first hardware tests, the [optional diagnostic library](score/diagnostics.md) includes a sustained A4, a display scale, timed rests, PWM patterns, a mixed stream and a jingle in slot 63. It replaces the entire **external** flash image. Use a scope with the speaker disconnected for slots 5 and 6.
+
 ## Write a square-wave score
 
 Each line is one 4/4 bar containing 16 sixteenth-note ticks. `E4:4` is a quarter note, `R:2` an eighth rest and `~D4:14` a continuation of the preceding D4. A tie keeps the oscillator phase and the first spelling. This bar plays two enharmonic pairs.
@@ -66,7 +82,16 @@ python3 score/pack.py --slot 5 --bpm 120 -o build/slot5.bin my-song.txt
 python3 score/pack.py --bpm 100 -o build/my-library.bin - score/harbor_lights.txt score/bubble_trail.txt
 ```
 
-The compact slot 5 file starts at byte 1,310,720. A single A4 lasting 500 ms can be written as `A4:16` at 480 BPM. Each musical tick is converted to hardware duration units at packing time. Notes and rests must fit 2–65,534 units after rounding. Duration 1 is reserved for PWM. See the [binary format](docs/info.md#how-it-works).
+The compact slot 5 file starts at byte 1,310,720. For a single A4 lasting 500 ms, write `A4:16` at 480 BPM. The packer fits up to **65,535 notes or rests** plus a stop word in one 256 KiB slot. A tied note uses one record.
+
+The text format accepts note names from B1 through B9, including accidentals. B#9 is also accepted. A4 uses a 1,136 microsecond half-period (440.14 Hz). The integer divider rounds pitches more coarsely at high frequencies.
+
+The packer rounds musical boundaries to hardware units. Each event must fit 2–65,534 units. Duration 1 is reserved for PWM. At 120 BPM the shortest written note is a sixteenth, about 125 ms at normal speed. The [binary format](docs/info.md#flash-records) allows a wider range.
+
+| Score timing | Unit | Shortest packed event | Longest packed event |
+| --- | ---: | ---: | ---: |
+| Normal | 160 µs | 320 µs | 10.48544 s |
+| Double speed | 80 µs | 160 µs | 5.24272 s |
 
 To change the built-in melody, edit [lead.txt](score/lead.txt), run `python3 score/generate_steve_rom.py` and rebuild the design. The generated ROM is fixed in silicon. External songs can be replaced after fabrication.
 
@@ -88,15 +113,39 @@ Choose **one** file for slot 1 and program it at byte **262144** (`0x040000`). T
 
 A 20-second 200 kHz recording uses 16,000,004 bytes including the stop word. It replaces slots 1–62 and leaves slot 63 free. A clip has no intermediate stops. Selecting a later occupied slot starts partway through the audio, advancing 327.68 ms per slot at 200 kHz. The digit shows A throughout PWM playback.
 
-**Upgrading from older builds.** Repack millisecond-format scores from their original text. Otherwise they play 6.25 times too fast. Scores using 160 µs units already match this player. Re-encode older 50–100% recordings for the full 0–100% range. Silence is now 50% duty. Start at low volume.
+### Maximum recording length
+
+Each 256 KiB slot holds 65,536 four-byte records. Reserve one record at the end of the entire clip for the stop word. The encoder rounds the input duration up to a whole PWM frame.
+
+| Contiguous space | 200 kHz | 100 kHz |
+| --- | ---: | ---: |
+| One slot | 0.327675 s | 0.655350 s |
+| External Pmod, slots 1–63 | 20.643835 s | 41.287670 s |
+| Arty onboard, slots 16–63, replacing both demos | 15.728635 s | 31.457270 s |
+| Arty onboard, slots 18–63, keeping both demos | 15.073275 s | 30.146550 s |
+
+### What the audio pin drives
+
+| State | `uo_out[7]` |
+| --- | --- |
+| Idle or score rest | Low |
+| PWM minimum | Low for the frame |
+| PWM silence | 50% duty |
+| PWM maximum | High for the frame |
+
+The decimal point shares the audio pin, so it can glow during recorded silence. A change in average pin voltage between idle and PWM silence can cause a click at the start or end of playback.
+
+**Upgrading from older builds.** Repack millisecond-format scores or they will play 6.25 times too fast. Scores in 160 µs units remain compatible unless they contain a one-unit A with a half-period of 0–160 µs. The player decodes that combination as PWM. Lengthen such events before repacking. Re-encode older 50–100% recordings for the full 0–100% range. Start at low volume.
 
 ## Verify a tapeout revision
 
 The [project metadata](info.yaml) specifies one GF180 tile and a 16 MHz clock. The [physical design configuration](src/config.json) constrains the clock to 62.5 ns. The ASIC uses the four Verilog files in `info.yaml` and the fish artwork macro. The Arty MMCM, switch debounce and boot-flash guard live in the FPGA wrapper.
 
-1. Check the [RTL regression](test/README.md), [GDS and precheck](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/workflows/gds.yaml) and [datasheet build](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/workflows/docs.yaml) for the **same commit**. Inspect `tt_submission/stats/metrics.csv` for routed timing and utilization.
+1. Check the [RTL regression](test/README.md), [GDS and precheck](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/workflows/gds.yaml) and [datasheet build](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/workflows/docs.yaml) for the **same commit**. Inspect `tt_submission/stats/metrics.csv` for utilization, setup and hold slack, and slew and capacitance violations across all corners.
 2. Use [project 6783](https://app.tinytapeout.com/projects/6783) to [submit a passing revision](https://tinytapeout.com/guides/workshop/submit-your-design/). Pushing to GitHub alone does not update the shuttle.
 3. After integration, compare the [GF26d shuttle commit record](https://github.com/TinyTapeout/tinytapeout-gf-26d/blob/main/projects/tt_um_tanyanquan_le_poisson_steve/commit_id.json) with the selected revision. On physical hardware, check Steve first, then both flash scores and a sustained 200 kHz recording through the actual Pmods.
+
+At 8 MHz SPI the entire path has **62.5 ns** from the falling SCK launch to the next MISO sample, including the chip’s output and input paths, board traces, flash response and register setup time. The [35 ns simulated delay](test/README.md#what-the-rtl-tests-verify) exercises the player. Measuring the complete path requires the fabricated chip and Pmod.
 
 ## Silicon art
 

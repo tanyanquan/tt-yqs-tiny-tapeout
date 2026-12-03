@@ -13,7 +13,7 @@ make -C test -B SIM=icarus
 python -m cocotb_tools.check_results test/results.xml
 ```
 
-Expect seven cocotb tests through the Tiny Tapeout pins and eight Python encoder tests. Allow several minutes for the two complete Steve playbacks, which alone simulate 384 million clock cycles. The [test workflow](../.github/workflows/test.yaml) also builds the demo scores. Its `test-results` artifact contains the WAV, FST trace and XML report. The separate `qspi-song-library` artifact contains the flash image.
+Expect seven cocotb tests through the Tiny Tapeout pins and eleven Python tests covering the encoders and diagnostic image. Allow several minutes for the two complete Steve playbacks, which alone simulate 384 million clock cycles. The [test workflow](../.github/workflows/test.yaml) also builds the demo scores. Its `test-results` artifact contains the WAV, FST trace and XML report. The separate `qspi-song-library` artifact contains the flash image.
 
 ## Listen to Steve
 
@@ -36,6 +36,16 @@ make -C test -B SIM=icarus COCOTB_TEST_FILTER=mixed_records_at_16mhz
 ```
 
 Every RTL invocation also checks the score and PWM encoders. Run those tests alone with `python -m unittest discover -s score -v`. To inspect the most recent pin trace, run `(cd test && gtkwave tb.fst tb.gtkw)`. The trace includes the input, output and bidirectional buses, output enables and reset. The free-running clock is omitted to keep the file small.
+
+## Check a recording across slots 62 and 63
+
+This RTL test needs only Python 3.11 and Icarus Verilog. Run it separately from the default cocotb and gate-level workflows.
+
+```sh
+python test/slot_boundary.py
+```
+
+The runner generates a repeatable 44.1 kHz PCM waveform, encodes it with the production 200 kHz encoder and starts a single SPI read at `0xF80000`. The flash model delays MISO by 35 ns after falling SCK. The test checks the audio pin and display for all 5,260,800 clocks of the 65,760 frames, including 224 frames beyond the slot boundary at `0xFC0000`. It also checks output enables, chip selects, the read length and return to idle with start held high. Temporary files are removed after the run.
 
 ## What the RTL tests verify
 

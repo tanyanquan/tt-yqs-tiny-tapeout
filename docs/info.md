@@ -10,11 +10,11 @@ An optional Tiny Tapeout QSPI Pmod supplies scores and recordings in slots 1–6
 | `ui_in[1]` | Low for normal score tempo or 100 kHz PWM, high for double tempo or 200 kHz PWM |
 | `ui_in[2]` to `ui_in[7]` | Slot selection, with weights 1, 2, 4, 8, 16 and 32 respectively |
 
-The player samples the slot and speed at the synchronized cue. Changing switches while busy does not alter playback. The display shows the written note letter, blanks on rests and idle, and shows A for PWM.
+Set slot and speed before the cue. The chip latches both when it accepts start. The two-stage synchronizer passes switch bounce, so use a clean edge for short clips or empty slots. The display shows the written note letter, blanks on rests and idle, and shows A for PWM.
 
 ### Flash records
 
-Each record is a big-endian four-byte word. A flash record with letter A, duration 1 and width 0–160 selects PWM. The score packer reserves duration 1 and accepts 2–65,534 units for each note or rest.
+Each record is a big-endian four-byte word. Letter A, duration 1 and width 0–160 select PWM. The score packer reserves duration 1. A note or rest lasts 2–65,534 units, up to 10.48544 seconds at normal speed.
 
 | Bits | Square-wave score | PWM recording |
 | --- | --- | --- |
@@ -24,14 +24,14 @@ Each record is a big-endian four-byte word. A flash record with letter A, durati
 
 A four-bit counter advances the melody timers every 16 clocks. Pitch and duration are independent. The opening E4, `A5 ED 0C 35`, toggles every 1,517 µs for 500 ms at normal tempo or 250 ms at double tempo. Db4 and C#4 share a pitch and display d and C respectively.
 
-Each PWM frame drives the pin high for the encoded width, then low for the remainder. A 200 kHz frame lasts 80 clocks (5 µs), with widths 0–80. A 100 kHz frame lasts 160 clocks (10 µs), with widths 0–160. Silence is 50% duty. At 200 kHz, `20 28 00 01` gives silence and `20 00 00 01` holds the pin low for one frame.
+PWM drives the pin high for the encoded width, then low for the rest of the frame. Use widths 0–80 at 200 kHz (5 µs) or 0–160 at 100 kHz (10 µs). Idle and score rests drive low. Recorded silence uses 50% duty. At 200 kHz, `20 28 00 01` gives silence and `20 00 00 01` holds the pin low for one frame.
 
-Terminate every stream with `00 00 00 00`. A duration of 0 or 65,535 stops playback, so erased flash also stops. A sounding score letter with zero half-period is invalid and stops playback. A zero-width PWM frame is valid. A recording can cross slot boundaries without a gap. Cue its first slot to hear the complete clip.
+Terminate every stream with `00 00 00 00`. Slots set only the starting address. Reads continue into adjacent slots and can wrap around flash. A duration of 0 or 65,535 stops playback, including erased flash. A zero half-period stops a sounding score note. Zero-width PWM is valid.
 
 ## How to test
 
 1. With power off, connect the Audio Pmod to **OUTPUT**. Choose Piezo for the sounder or Phono for the jack. Start at low volume. Leave **BIDIR** empty for the built-in test.
-2. Select the project and set its clock to **16 MHz**. For physical DIP control on an ETR board, use `mode = ASIC_MANUAL_INPUTS` and `uio_oe_pico = 0`. Keep all eight inputs low, assert `rst_n` low for at least one rising clock edge, then release it. Allow at least three clocks with start low.
+2. Select the project at **16 MHz**. For ETR DIP control, set `mode = ASIC_MANUAL_INPUTS`, `clock_frequency = 16000000` and `uio_oe_pico = 0`. With all inputs low, hold `rst_n` low for at least one rising clock edge and release it. Allow three clocks with start low.
 3. Raise start. The digit shows E and Steve plays for 16 seconds. Holding start high must not repeat the song. Lower start, set bit 1 high and cue again for 8 seconds at the same pitch. Reset during playback stops it. Release start before cueing again.
 4. For flash playback, power down and fit the QSPI Pmod on **BIDIR**. Follow the [flash guide](https://tinytapeout.com/guides/configure-flash-qspi-pmod/). Program the [demo library](https://github.com/tanyanquan/tt-yqs-tiny-tapeout#program-the-external-qspi-pmod) at byte 0 or a compact payload at its printed offset. Return the board to playback mode and reset. With bit 1 low, the demo library plays Harbor Lights in slot 1 for 8 seconds and Bubble Trail in slot 2 for 4 seconds.
 5. For recordings, match bit 1 to the encoded file. Use high for the default 200 kHz carrier recommended by the [Audio Pmod designer](https://github.com/MichaelBell/tt-audio-pmod) or low for a separate 100 kHz file encoded with `--normal`. Both settings use the same SPI clock.
