@@ -1,76 +1,102 @@
-# Le Poisson Steve with an optional flash song library
+# Le Poisson Steve on Tiny Tapeout
 
-The chip plays the original eight bars of *Le Poisson Steve* from an on-chip ROM. Select song 0, leave the QSPI header empty and cue playback. Steve opens on E4 and plays for 16 seconds, or 8 seconds at double speed. The optional Tiny Tapeout QSPI Pmod adds 63 starting addresses for scores or recorded audio. Both use the same one-bit output.
+A one-tile GF180 music player with a **16 MHz clock** and one audio pin. Slot 0 plays the [eight-bar vocal melody](score/lead.txt) of Tomo’s *Le Poisson Steve* as square waves. The lead starts immediately on E4, holds D4 across bars 4 and 5, then stops after 16 seconds. For a live demo, play the backing track separately and cue the chip on the opening note.
 
-**Set the clock once to 16 MHz.** The player recognizes PWM records automatically. It advances melody counters once every 16 clocks, so a melody tick is still 1 µs. Scores from the 79/159 experiment work unchanged. Re-encode older recordings for full-range PWM. Repack earlier scores that used millisecond duration units.
+An optional 16 MiB QSPI Pmod adds 63 starting addresses for scores and full-range PWM recordings. The player recognizes each record automatically. Both formats use `uo_out[7]` and the same project clock.
 
-To hear the chip simulation, open `eight-bars.wav` in the **test-results** artifact of the **test** workflow. The WAV captures the dedicated audio output at normal speed. [Regenerate the WAV locally](test/README.md)
+[Pinout and record format](docs/info.md) · [Arty A7 guide](fpga/README.md) · [Simulation and WAV](test/README.md) · [GitHub Actions](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions)
 
-## Try the three-song library
+## Hear Steve on the demo board
 
-| Song number | Song | Storage | Normal duration |
+1. With power off, plug the Tiny Tapeout Audio Pmod into **OUTPUT**. Start at low volume. Leave **BIDIR** empty for slot 0.
+2. Select `tt_um_tanyanquan_le_poisson_steve` and run the project at **16 MHz**. On an ETR board use manual inputs for the DIP switches. Leave the controller’s bidirectional drivers off. See the [ETR setup guide](https://tinytapeout.com/guides/get-started-demoboard-etr/).
+3. Set all eight inputs low, pulse active-low reset, then raise `ui_in[0]`. The digit shows E. Leave start high to check that playback stops after one pass.
+4. Lower start, set `ui_in[1]` high and raise start again. Steve now lasts 8 seconds at the same pitch. Reset stops playback on the next clock edge. A start held through reset needs a fresh low-to-high transition.
+
+For a preview without hardware, download **test-results** from a successful [test run](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/workflows/test.yaml) and play `eight-bars.wav`. The WAV contains the simulated pin output. The repository includes no backing track or recorded song.
+
+## Select a song
+
+The Tiny Tapeout inputs and the Arty’s MuseLab switches use the same logical order. Set the slot and speed before the cue. Changes during playback take effect on the next cue.
+
+| Tiny Tapeout | MuseLab | Function |
+| --- | --- | --- |
+| `ui_in[0]` | S1 | Rising edge starts one playback. A second cue while busy is ignored. |
+| `ui_in[1]` | S2 | Low for normal score tempo or 100 kHz PWM. High for double tempo or 200 kHz PWM. |
+| `ui_in[2]` through `ui_in[7]` | S3 through S8 | Add the enabled weights 1, 2, 4, 8, 16 and 32, respectively. |
+
+| Content | Tiny Tapeout or Arty JD | Arty 100T onboard | Normal / fast |
 | --- | --- | --- | --- |
-| 0 | Le Poisson Steve | On chip | 16 s |
-| 1 | Harbor Lights | QSPI flash | 8 s |
-| 2 | Bubble Trail | QSPI flash | 4 s |
+| Steve, built in | 0 | 0 | 16 s / 8 s |
+| Harbor Lights | 1 | 16 | 8 s / 4 s |
+| Bubble Trail | 2 | 17 | 4 s / 2 s |
 
-To hear Steve on the Tiny Tapeout demo board, connect the audio Pmod to the output header, select the project, set the clock to **16 MHz**, and pulse reset with all input switches low. Raise `ui[0]` to play. For the two external demo tunes, run the packer with Python 3 or download the `qspi-song-library` artifact from the branch's **test** workflow and unzip it.
+These are the **default library** assignments. The Arty onboard wrapper protects the first 4 MiB of boot flash by blocking slots 1–15. Its [separate recording example](fpga/README.md#recorded-audio-in-slot-18) uses S4 + S7 for slot 18 and S2 high for 200 kHz. The ASIC and JD Pmod can start at any external slot from 1 to 63.
+
+## Program the external QSPI Pmod
+
+Run the commands from the repository root with Python 3.11. For the two demos, download the **qspi-song-library** artifact or build the same image locally.
 
 ```sh
 python3 score/pack.py -o build/songs.bin
 ```
 
-1. Plug the memory Pmod into **BIDIR** on a Tiny Tapeout demo board. Use the Tiny Tapeout Flasher to program and verify `songs.bin` at decimal offset **0**. This replaces the contents of the affected flash sectors. A shorter image preserves previously programmed slots beyond its end. [Official flash programming guide](https://tinytapeout.com/guides/configure-flash-qspi-pmod/)
-2. For playback, select the project, run the project clock at **16 MHz**, and pulse reset with start low. Set `ui[7:2]` to the song number and `ui[1]` to 0 for normal tempo or 1 for double. Raise `ui[0]` to play. A second cue during playback is ignored. Reset stops playback.
-3. The display shows the current note letter and blanks during rests. An erased external slot stays silent. On the Arty A7, JD can stay empty for Steve. Use the QSPI board on JD for songs 1–63 or the Arty A7-100T onboard flash build for songs 16–63. [Arty build and pinout](fpga/README.md)
+With power off, fit the memory Pmod on **BIDIR**. Use the [Tiny Tapeout Flasher](https://tinytapeout.github.io/tinytapeout-flasher/) and the [official guide](https://tinytapeout.com/guides/configure-flash-qspi-pmod/#flashing-your-qspi-pmod). A store-bought module already has quad mode configured. This player uses standard single-lane reads. Back up data you need before erasing sectors.
 
-## Add a song
+| File | Program at | Contents |
+| --- | --- | --- |
+| `songs.bin` from the command above | Byte 0 on the external Pmod | Reserved prefix followed by slots 1 and 2 |
+| `pack.py --slot N` or `encode_pwm.py --slot N` | Byte N × 262,144 | Compact payload with no leading padding |
+| `pack.py --onboard` | `0x400000` on an Arty A7-100T | 12 MiB library for the [onboard build](fpga/README.md#arty-a7-100t-onboard-flash) |
 
-Give each song a text file with one 4/4 bar per line. A bar totals 16 musical ticks. After tempo conversion, each note or rest must span 2–65,534 duration units. The packer rejects one-unit events because that duration is reserved for PWM. A written sixteenth note still uses one musical tick. `E4:4` holds E for a quarter note, `R:2` inserts an eighth rest, and `~D4:14` ties D into the next bar.
+**Never write the external image at address zero on the Arty’s onboard flash.** That address contains the boot bitstream. Verify the programmed range, disconnect the flasher and return to playback mode. A blank slot reads as erased flash and stops. With no flash attached, use slot 0 only.
 
-Write flats with a lowercase `b` and sharps with `#`. This one-bar score plays two pairs of notes.
+## Write a square-wave score
+
+Each line is one 4/4 bar containing 16 sixteenth-note ticks. `E4:4` is a quarter note, `R:2` an eighth rest and `~D4:14` a continuation of the preceding D4. A tie keeps the oscillator phase and the first spelling. This bar plays two enharmonic pairs.
 
 ```text
 Db4:4 C#4:4 Bb4:4 A#4:4
 ```
 
-The digit shows `d`, `C`, `b`, then `A`. Within each pair you hear the same pitch twice. If you tie two spellings of the same pitch, the sound continues and the digit keeps the first letter.
-
-Specify files in slot order. The leading `-` skips the reserved slot 0. This example puts Harbor Lights in slot 1 and Bubble Trail in slot 2 at 100 BPM.
-
-```sh
-python3 score/pack.py --bpm 100 -o build/my-library.bin - score/harbor_lights.txt score/bubble_trail.txt
-```
-
-Repack the original text at its original tempo when updating a slot. This command packs a score saved as `my-song.txt` for slot 5 at 120 BPM.
+The digit shows d, C, b, A. The pitch is identical within each pair. Save the example as `my-song.txt` and pack it for slot 5, or pack multiple files in slot order with a leading `-` for the built-in slot.
 
 ```sh
 python3 score/pack.py --slot 5 --bpm 120 -o build/slot5.bin my-song.txt
+python3 score/pack.py --bpm 100 -o build/my-library.bin - score/harbor_lights.txt score/bubble_trail.txt
 ```
 
-Program and verify `build/slot5.bin` at the decimal offset printed by the packer (1310720 for slot 5). Slots 1–63 keep their original addresses. Slot 0 plays Steve from the chip. [Pinout and binary format](docs/info.md) · [Simulation](test/README.md)
+The compact slot 5 file starts at byte 1,310,720. A single A4 lasting 500 ms can be written as `A4:16` at 480 BPM. Each musical tick is converted to hardware duration units at packing time. Notes and rests must fit 2–65,534 units after rounding. Duration 1 is reserved for PWM. See the [binary format](docs/info.md#how-it-works).
+
+To change the built-in melody, edit [lead.txt](score/lead.txt), run `python3 score/generate_steve_rom.py` and rebuild the design. The generated ROM is fixed in silicon. External songs can be replaced after fabrication.
 
 ## Play recorded audio at 16 MHz
 
-Use an integer PCM WAV (8, 16, 24 or 32 bits). The encoder mixes the channels to mono, peak-normalizes, interpolates between samples and carries rounding error into the next pulse. The Arty listening test used 44.1 kHz mono audio. The encoder maps silence to 50% duty and the two extremes to 0% and 100%. Start at low volume because the signal swing can be twice that of older clips. The output rate is the number of PWM pulses per second.
+Use an integer PCM WAV with 8, 16, 24 or 32 bits per sample. The encoder mixes to mono, normalizes the peak, interpolates between samples and carries rounding error into the next frame. The Arty comparison used 44.1 kHz mono source audio. The carrier determines flash use independently of the input sample rate.
+
+| Encoding | S2 | Clocks per frame | High-time range | Bytes per second |
+| --- | --- | --- | --- | --- |
+| 200 kHz, default | ON | 80 | 0–80 | 800,000 |
+| 100 kHz, `--normal` | OFF | 160 | 0–160 | 400,000 |
 
 ```sh
 python3 score/encode_pwm.py clip.wav --slot 1 -o build/clip.bin
+python3 score/encode_pwm.py clip.wav --slot 1 --normal -o build/clip-100k.bin
 ```
 
-Program and verify this compact file at **262144** (0x040000) on the external flash. Check the printed slot range first. A 20-second clip occupies slots 1–62, replacing the demo tunes there. It takes 16,000,004 bytes including the end marker. Only select the first slot to play the entire clip. The encoder rejects overflow.
+Choose **one** file for slot 1 and program it at byte **262144** (`0x040000`). The [Audio Pmod designer](https://github.com/MichaelBell/tt-audio-pmod) recommends at least 200 kHz. Match S2 to the file. Switching S2 alone changes playback speed and duty cycle. Both settings clock SPI at 8 MHz, so 100 kHz leaves more time between reads but gives each bit the same timing budget.
 
-Set the project clock to **16 MHz**, reset with start low, select slot 1 and raise start with `ui[1]` **high** for 200 kHz PWM. The [Tiny Tapeout Audio Pmod](https://github.com/MichaelBell/tt-audio-pmod) recommends at least 200 kHz. For experimental 100 kHz playback, encode with `--normal` and play with `ui[1]` **low**. A 20-second clip then takes 8,000,004 bytes. Match the switch to the file so the pulse widths and playback rate are correct. The digit shows A throughout a clip. The repository contains no audio recording.
+A 20-second 200 kHz recording uses 16,000,004 bytes including the stop word. It replaces slots 1–62 and leaves slot 63 free. A clip has no intermediate stops. Selecting a later occupied slot starts partway through the audio, advancing 327.68 ms per slot at 200 kHz. The digit shows A throughout PWM playback.
 
-## Combine a recording and a single note
+**Upgrading from older builds.** Repack millisecond-format scores from their original text. Otherwise they play 6.25 times too fast. Scores using 160 µs units already match this player. Re-encode older 50–100% recordings for the full 0–100% range. Silence is now 50% duty. Start at low volume.
 
-A 20-second 200 kHz clip starting in slot 1 leaves slot 63 free. To put a standalone A4 there, save `A4:16` as a one-bar score called `a4.txt`. At 480 BPM the bar lasts half a second.
+## Verify a tapeout revision
 
-```sh
-python3 score/pack.py --slot 63 --bpm 480 -o build/a4.bin a4.txt
-```
+The [project metadata](info.yaml) specifies one GF180 tile and a 16 MHz clock. The [physical design configuration](src/config.json) constrains the clock to 62.5 ns. The ASIC uses the four Verilog files in `info.yaml` and the fish artwork macro. The Arty MMCM, switch debounce and boot-flash guard live in the FPGA wrapper.
 
-Program this eight-byte payload at **16515072** (0xFC0000). Leave the clock at 16 MHz. Cue slot 1 with fast timing for the clip, then release start and cue slot 63 with normal timing for A4. Slot 0 always plays Steve. A new cue after playback needs no reset.
+1. Check the [RTL regression](test/README.md), [GDS and precheck](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/workflows/gds.yaml) and [datasheet build](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/workflows/docs.yaml) for the **same commit**. Inspect `tt_submission/stats/metrics.csv` for routed timing and utilization.
+2. Use [project 6783](https://app.tinytapeout.com/projects/6783) to [submit a passing revision](https://tinytapeout.com/guides/workshop/submit-your-design/). Pushing to GitHub alone does not update the shuttle.
+3. After integration, compare the [GF26d shuttle commit record](https://github.com/TinyTapeout/tinytapeout-gf-26d/blob/main/projects/tt_um_tanyanquan_le_poisson_steve/commit_id.json) with the selected revision. On physical hardware, check Steve first, then both flash scores and a sustained 200 kHz recording through the actual Pmods.
 
 ## Silicon art
 

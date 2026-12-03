@@ -52,7 +52,7 @@ module steve_rom (
     end
 
     always @* begin
-        // Each tone specifies a display letter and a half-period in clocks (1 MHz for melodies).
+        // Each tone specifies a display letter and a half-period in 1 us melody ticks (16 project clocks each).
         case (tone_id)
             4'd1: record[31:16] = {3'd1, 13'd1136};
             4'd2: record[31:16] = {3'd1, 13'd2273};

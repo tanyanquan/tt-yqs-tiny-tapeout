@@ -3,7 +3,7 @@ project:
   title:        "Le Poisson Steve"
   author:       "Tan Yan Quan"
   discord:      "mr_wakyu"      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Fixed 16 MHz player for built-in Steve, QSPI melodies and recorded PWM audio"
+  description:  "16 MHz square-wave melody player with optional QSPI scores and full-range PWM audio"
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
   clock_hz:     16000000
 
@@ -27,13 +27,13 @@ project:
 pinout:
   # Inputs
   ui[0]: "Start (rising edge)"
-  ui[1]: "Double tempo or 200 kHz PWM, sampled at start"
-  ui[2]: "Song number, bit 0"
-  ui[3]: "Song number, bit 1"
-  ui[4]: "Song number, bit 2"
-  ui[5]: "Song number, bit 3"
-  ui[6]: "Song number, bit 4"
-  ui[7]: "Song number, bit 5"
+  ui[1]: "Low 1x / 100 kHz, high 2x / 200 kHz"
+  ui[2]: "Start slot, bit 0"
+  ui[3]: "Start slot, bit 1"
+  ui[4]: "Start slot, bit 2"
+  ui[5]: "Start slot, bit 3"
+  ui[6]: "Start slot, bit 4"
+  ui[7]: "Start slot, bit 5"
 
   # Outputs
   uo[0]: "Seven-segment A"
@@ -43,7 +43,7 @@ pinout:
   uo[4]: "Seven-segment E"
   uo[5]: "Seven-segment F"
   uo[6]: "Seven-segment G"
-  uo[7]: "Mono square wave or PWM"
+  uo[7]: "Mono audio / decimal point"
 
   # Bidirectional pins
   uio[0]: "Flash chip select (active low)"

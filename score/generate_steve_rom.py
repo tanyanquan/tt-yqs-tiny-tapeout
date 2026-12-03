@@ -55,7 +55,7 @@ def generate_rom():
         "    end",
         "",
         "    always @* begin",
-        "        // Each tone specifies a display letter and a half-period in clocks (1 MHz for melodies).",
+        "        // Each tone specifies a display letter and a half-period in 1 us melody ticks (16 project clocks each).",
         "        case (tone_id)",
         *tone_rows,
         "            default: record[31:16] = 16'd0;",

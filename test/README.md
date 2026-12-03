@@ -1,44 +1,67 @@
-# Simulate built-in Steve and the SPI song library
+# Simulate the 16 MHz player
 
-From the repository root, run the following with Python 3.11, GNU Make and Icarus Verilog installed.
+Run the commands below from the repository root in a POSIX shell. Install Python 3.11 with `venv`, GNU Make and Icarus Verilog (`iverilog` and `vvp`). RTL simulation needs no PDK or physical flash.
+
+## Run the full regression
 
 ```sh
-python3.11 -m venv .venv
-. .venv/bin/activate
+python3.11 -m venv build/venv
+. build/venv/bin/activate
 python -m pip install -r test/requirements.txt
 python score/generate_steve_rom.py --check
-cd test
-make -B SIM=icarus
-python -m cocotb_tools.check_results results.xml
+make -C test -B SIM=icarus
+python -m cocotb_tools.check_results test/results.xml
 ```
 
-The RTL Makefile also runs the score and PWM encoder tests. To run those alone from the repository root, use `python -m unittest discover -s score`.
+Expect seven cocotb tests through the Tiny Tapeout pins and eight Python encoder tests. Allow several minutes for the two complete Steve playbacks, which alone simulate 384 million clock cycles. The [test workflow](../.github/workflows/test.yaml) also builds the demo scores. Its `test-results` artifact contains the WAV, FST trace and XML report. The separate `qspi-song-library` artifact contains the flash image.
 
-The tests exercise the chip through its Tiny Tapeout pins at a fixed 16 MHz. During RTL simulation slot 0 plays all eight bars from the on-chip ROM with MISO floating at normal speed. It plays again at double speed with a different score deliberately stored at flash address zero. Both runs measure every sounding pitch, check letters and rests against `score/lead.txt`, verify the sustained D4 that crosses a bar line, and watch for any change on flash CS or SCK. The phrase lasts 16 seconds at normal speed and 8 seconds at double speed.
+## Listen to Steve
 
-The commands above also generate `test/output/eight-bars.wav` (path relative to the repo root). The test timestamps transitions on `uo_out[7]` and resamples them at 48 kHz as 8-bit mono PCM. A low pin maps to digital silence (128) and a high pin to 192. The file starts when the player loads the first event, one 16 MHz clock after accepting the synchronized cue. This preserves any written opening rest. Steve starts immediately on E4.
-
-To regenerate just the normal-speed WAV after setup, run these commands from `test/`.
+The full run generates `test/output/eight-bars.wav`. After setup, the following commands regenerate it using only the normal-speed cocotb case.
 
 ```sh
-make -B SIM=icarus COCOTB_TEST_FILTER=builtin_steve_without_flash
-python -m cocotb_tools.check_results results.xml
+make -C test -B SIM=icarus COCOTB_TEST_FILTER=builtin_steve_without_flash
+python -m cocotb_tools.check_results test/results.xml
 ```
 
-For the external slots, the testbench supplies a mode-0 SPI NOR model. It samples MOSI on rising SCK, drives MISO after falling SCK, decodes a 03h command with a 24-bit address, and returns sequential bytes. Unprogrammed bytes read as FFh. The tests check both PSRAM chip selects, /WP, /HOLD and the MISO output-enable mask while flash is selected.
+The WAV contains 16 seconds of the built-in square-wave melody, starting on E4. The test timestamps transitions on `uo_out[7]` from the first event and holds each level until the next edge. It writes 768,000 unsigned 8-bit mono samples at 48 kHz, with 128 for low and 192 for high. This captures the digital pin before the Audio Pmod's analog filter. The WAV sample rate is independent of the PWM carrier used for recorded clips.
 
-- A hand-encoded song in slot 63 checks address FC0000h, note pitch, note and rest durations at both speeds, and replay after releasing the cue.
-- A score packed into slot 3 begins with a nominal 125 ms rest (781 units, 124.96 ms). The test measures the first audio edge from the cue, then checks that D-flat and C-sharp both have a 1804 µs half-period while the digit changes from `d` to `C`.
-- `pwm_stream_at_16mhz` sweeps every nonconstant width at both 200 kHz and 100 kHz, with a 35 ns simulated MISO delay after falling SCK. It checks pulse and frame timing through the Tiny Tapeout pins. This exercises the ASIC interface. The Arty wrapper and physical board delays are outside this simulation.
-- `mixed_records_at_16mhz` checks every audio edge when one flash read alternates between notes, PWM and a rest. It covers repeated 0% and 100% frames, one-clock pulses, the 160/161 width boundary, a different letter and a two-unit A at both speeds. A zero-width PWM frame keeps playing, while a zero-period sounding note ends the read.
-- Empty, erased and invalid records end playback. Reset is exercised midway through an address and during a sounding note. The tests also cover start held through reset and release of the Pmod pins when the chip is deselected.
-- The bench plays an external test song, built-in Steve and a packed demo in succession, without resetting between sources. It measures the opening pitches of both external demos and checks the recorded SPI addresses. Changing song or speed switches after a cue must leave the current playback intact.
+## Check PWM and SPI quickly
 
-Gate-level simulation covers the opening E4 and reset at both speeds, and packs the pickup test at 6000 BPM for a 40 ms bar. This keeps the full 384 million cycles of Steve playback and WAV export in RTL simulation. Both runs check the same mixed-record transitions, PWM streams, score timing vectors and flash interface.
-
-To inspect the pins, open `gtkwave tb.fst tb.gtkw` from `test/`. The trace includes both Pmod directions and output enables. For the gate-level run, put the hardened functional netlist in `test/gate_level_netlist.v`, set `PDK_ROOT` to the directory containing `gf180mcuD/`, and run:
+Run the two PWM cases separately to avoid replaying the entire song. Each invocation replaces `test/results.xml` and `test/tb.fst`.
 
 ```sh
-make -B SIM=icarus GATES=yes
-python -m cocotb_tools.check_results results.xml
+make -C test -B SIM=icarus COCOTB_TEST_FILTER=pwm_stream_at_16mhz
+make -C test -B SIM=icarus COCOTB_TEST_FILTER=mixed_records_at_16mhz
 ```
+
+Every RTL invocation also checks the score and PWM encoders. Run those tests alone with `python -m unittest discover -s score -v`. To inspect the most recent pin trace, run `(cd test && gtkwave tb.fst tb.gtkw)`. The trace includes the input, output and bidirectional buses, output enables and reset. The free-running clock is omitted to keep the file small.
+
+## What the RTL tests verify
+
+The testbench drives one 16 MHz project clock. A simulated mode-0 SPI NOR accepts an 8 MHz `0x03` read, a 24-bit byte address and sequential transfers. Erased bytes read as `0xFF`. The model checks the flash control pins, both PSRAM selects and the MISO output-enable mask.
+
+| Cocotb test | Expected behavior |
+| --- | --- |
+| `builtin_steve_without_flash` | Slot 0 plays all eight bars with MISO floating and the flash bus idle. Pitch, rests, note letters and timing match [the written score](../score/lead.txt). D4 stays in phase across bars 4–5. |
+| `flash_to_builtin_and_back` | Slot 0 plays in 8 seconds at double tempo, ignoring a different word at flash address zero. Both external demos start on the expected pitch and letter. |
+| `exact_boundaries_and_recue` | Slot 63 starts at `0xFC0000`. Note and rest lengths halve at double tempo without pitch changes. A held cue plays once. Changing switches mid-song has no effect. |
+| `flashed_pickup_and_enharmonic_notes` | The packed RTL example starts with a 124.96 ms rest. Db4 and C#4 share a 1,804 µs half-period and display `d` and `C` respectively. |
+| `pwm_stream_at_16mhz` | A continuous read with 35 ns simulated MISO delay after falling SCK covers widths 1–79 at 200 kHz and 1–159 at 100 kHz. Each pulse and the final stop are timed at the pins. |
+| `mixed_records_at_16mhz` | Notes, rests and PWM share one transaction. Repeated 0% and 100% frames, one-clock pulses and the 160/161 width boundary exercise the decoder. A zero-width PWM frame continues playback. |
+| `erased_invalid_and_reset` | Empty, erased and malformed records stop playback. Reset silences the chip mid-address and mid-note. Start held through reset needs a new edge. Deselecting the project releases the bidirectional drivers. |
+
+The 35 ns delay is a simulated response at the ASIC pins. It does not establish the board's timing margin. The [Arty tests](../fpga/README.md#run-the-pin-tests) cover the separate FPGA wrapper and its MISO synchronizer.
+
+## Run the gate-level regression
+
+The [GDS workflow](../.github/workflows/gds.yaml) supplies the hardened netlist and GF180 models automatically in the `gl_test` job. To reproduce it locally, extract the matching commit's `tt_submission` artifact under `build/gds/` so that `build/gds/tt_submission/pdk.json` exists. Install the indicated open_pdks revision and replace the example path below with the parent directory of `gf180mcuD/`.
+
+```sh
+export PDK_ROOT=/path/to/pdks
+cp build/gds/tt_submission/tt_um_tanyanquan_le_poisson_steve.v test/gate_level_netlist.v
+make -C test -B SIM=icarus GATES=yes
+python -m cocotb_tools.check_results test/results.xml
+```
+
+The gate-level run checks Steve's opening E4 and reset at both speeds. It shortens the pickup test to a 40 ms bar at 6,000 BPM and retains the PWM sweeps, mixed records and SPI checks. Full-song playback and WAV export run only at RTL. The gate-level Makefile uses functional cell models. For routed setup and hold margins, inspect `tt_submission/stats/metrics.csv` from the same build.

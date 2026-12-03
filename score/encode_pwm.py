@@ -1,7 +1,8 @@
 """Encode PCM WAV as a contiguous flash payload for the 16 MHz player.
 
-Use S2 ON (200 kHz), or --normal and S2 OFF (100 kHz). Program the
-output at the printed offset. Every occupied slot belongs to the clip.
+Encode 0-100% duty with silence at 50%. Use S2 ON (200 kHz) by default.
+For 100 kHz, encode with --normal and use S2 OFF. Both use 8 MHz SPI.
+Program at the printed byte offset. Every occupied slot belongs to the clip.
 """
 
 import argparse

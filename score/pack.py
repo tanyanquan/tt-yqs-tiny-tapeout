@@ -1,4 +1,4 @@
-"""Build a flash image for the experimental player. Positional scores occupy slots
+"""Build a score library for the 16 MHz player. Positional scores occupy slots
 in order starting at zero. Use '-' for the built-in slot zero and for any
 unused external slots. With --onboard the first score goes in slot 16.
 Each score has one 4/4 bar per line, e.g. 'E4:4 G4:4 A4:4 R:4'. A tick is a

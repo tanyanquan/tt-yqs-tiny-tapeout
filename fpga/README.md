@@ -1,112 +1,115 @@
-# Play Steve and the song library on an Arty A7
+# Play Steve on an Arty A7
 
-The Arty bitstream includes the original eight bars of *Le Poisson Steve* in slot 0. Plug the MuseLab speaker into **JA**, select slot 0, and cue the song with **JD empty**. Choose either the **100T onboard flash** build below for 48 songs with JD free or the **JD Pmod** build for 63 songs. The Arty uses the same fixed 16 MHz player as the ASIC. Its MMCM derives an 80 MHz fabric clock from the 100 MHz oscillator. One enable every five fabric cycles gives the player a tick every 62.5 ns. The player advances melody timers every 16 ticks and PWM timers every tick.
+The FPGA runs the [same player and score ROM as the ASIC](../src/). Slot 0 always plays the eight-bar melody without reading flash. Choose a build based on where you want to store additional songs.
 
-Scores from the 79/159 revision work unchanged. Re-encode older clips for 0–100% PWM with silence at 50%. Repack earlier millisecond-format scores before using the new bitstream. The onboard build script packs text scores. For a PWM clip on JD, use the [recorded audio instructions](../README.md#play-recorded-audio-at-16-mhz) and program the compact file at the printed offset. Cue its first slot with S2 ON for the default 200 kHz file or OFF for a 100 kHz file built with `--normal`. With board controls, BTN2 takes the place of S2. The digit pattern stays on A during PWM playback.
-
-## Arty A7-100T onboard flash
-
-Connect the [three MuseLab Pmods](#connect-the-pmods) with power off. Leave JD empty. For a first test over USB-JTAG, use the [100T MuseLab JD build](#build-and-cue-a-song-with-the-jd-profile) and select slot 0. The FPGA forgets a JTAG-loaded design when power is removed.
-
-For standalone operation, run the following command from the repository root with Vivado and Python 3 on PATH. On Windows you can use the Vivado command prompt or invoke `vivado.bat` by its full path in PowerShell.
-
-```sh
-vivado -mode batch -source fpga/build.tcl -tclargs 100T muselab onboard
-```
-
-The build creates `build/arty-flash-100T-muselab-onboard/arty-100T.mcs`. It combines the boot bitstream at address zero with the 12 MiB song payload at `0x400000`. The build stops before programming. The separate `.bit` can run Steve over JTAG and read a library already programmed on the board.
-
-Review `timing.rpt`, `utilization.rpt` and `drc.rpt` in the build directory. Vivado 2025.2 reports RPBF-3 on the four bidirectional QSPI pins because this design uses fixed directions. Only DQ1 (MISO) receives data. DQ0 drives MOSI and DQ2 and DQ3 stay high. The JD build uses fixed directions on all eight JD contacts.
-
-The build checks the Intel HEX checksums, the bitstream bytes, the slot addresses and the erased space across the full 16 MiB image. To repeat the check for the demo songs, run the following command. For a custom library, append the same score paths and gaps you used for the build.
-
-```sh
-python fpga/verify_mcs.py build/arty-flash-100T-muselab-onboard
-```
-
-**Programming the MCS replaces the board's existing boot image and song data.** Save anything you need first.
-
-1. Connect the Arty over USB-JTAG. In Vivado Hardware Manager, open the target, right-click the FPGA and select **Add Configuration Memory Device**. Match the 128 Mbit SPI flash fitted at IC4. For the tested S25FL128SAG, select `s25fl128sxxxxxx0-spi-x1_x2_x4` in Vivado 2025.2. [Digilent flash variants](https://files.digilent.com/resources/programmable-logic/documents/S25FL127S_PCN.pdf)
-2. Back up the entire device before erasing it. With the indirect programming bitstream loaded, use `readback_hw_cfgmem -format bin -all -file original-flash.bin [current_hw_cfgmem]` in the Vivado Tcl console. Check that the file is 16,777,216 bytes and keep it outside the build directory.
-3. Choose **Program Configuration Memory Device**. Select the combined `arty-100T.mcs`, enable erase, blank check, program and verify, and choose the entire device range. Keep power connected through verification. The standalone `songs.bin` belongs at offset `0x400000`. Writing it at zero would overwrite the boot image.
-4. For an independent check, repeat the readback command with a new filename, `programmed.bin`. From the repository root, run `python fpga/verify_mcs.py --readback programmed.bin build/arty-flash-100T-muselab-onboard` with the actual path to that file and any custom score arguments.
-5. Power down, fit the JP1 mode jumper for QSPI boot and power up from USB. Wait for the DONE LED. With the DIPs OFF the player starts idle. The MuseLab build takes its cue from JB, so a bare Arty stays quiet even after a successful boot.
-6. Leave S1 OFF for at least 10 ms. Set the song and speed switches, then flip S1 ON. Leave it ON after the song finishes to check that playback stops. Flip it OFF and ON to play again. Press BTN1 during playback to stop. Holding S1 ON through reset requires another OFF–ON transition.
-
-| Slot | S3–S8 switches ON | Demo song or slot use | S2 OFF | S2 ON |
-| --- | --- | --- | --- | --- |
-| 0 | None | Le Poisson Steve, on chip | 16 s | 8 s |
-| 1–15 | S3 for 1, S3–S6 for 15 | Reserved for configuration | Silent | Silent |
-| 16 | S7 | Harbor Lights at `0x400000` | 8 s | 4 s |
-| 17 | S7 and S3 | Bubble Trail at `0x440000` | 4 s | 2 s |
-| 18–63 | S7 and S4 for 18 | Empty in the demo image | Silent | Silent |
-
-Steve opens on E4 (about 329.6 Hz) at either speed. D0, D3, D4, D5 and D6 light for E. D7 follows the audio and may appear dimmer. Check the sustained D4 across bars four and five, then switch between the flash songs and Steve with S1 OFF between cues.
-
-To replace the demos, append up to 48 score paths to the Vivado command, starting at slot 16. Use `-` for an empty slot. For example, appending `score/bubble_trail.txt - score/harbor_lights.txt` puts songs in slots 16 and 18. The same build also accepts `dip` in place of `muselab` for standard Pmod wiring.
-
-The FPGA wrapper holds flash select high through four clock cycles after startup so STARTUPE2 can take control of CCLK. It then uses the same 8 MHz SPI reader as the JD build. [Digilent constraints](https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-100-Master.xdc) · [AMD configuration guide](https://docs.amd.com/v/u/en-US/ug470_7Series_Config)
-
-## Prepare the JD Pmod library
-
-From the repository root, run:
-
-```sh
-python3 score/pack.py -o build/songs.bin
-```
-
-The demo image reserves slot 0 and places Harbor Lights in slot 1 and Bubble Trail in slot 2. Program the Pmod's NOR flash at offset zero before installing it on the Arty. The Tiny Tapeout demo board supports this through the WebSerial flasher and its BIDIR header. Select the chip ROM project before flashing. The Arty reads the flash when you cue an external song. [Tiny Tapeout flash configuration guide](https://tinytapeout.com/guides/configure-flash-qspi-pmod/)
+| Build | Board | Flash source | External slots |
+| --- | --- | --- | --- |
+| JD | A7-35T or A7-100T | Tiny Tapeout QSPI Pmod on JD | 1–63 with external switches, 1–15 with board controls |
+| Onboard | A7-100T | 16 MiB configuration flash | 16–63 with external switches |
 
 ## Connect the Pmods
 
-With power off, align the GND and 3V3 contacts at the same end of each header. The Arty bitstream, including Steve, goes in the FPGA over USB-JTAG.
+Disconnect power before fitting modules. Align 3V3 and GND on each header and start with the speaker volume low.
 
-| Arty header | Module | Connections |
+| Header | Module | Wiring for the `muselab` build |
 | --- | --- | --- |
-| JA | MuseLab PMOD-AUDIO v1.2 | Physical JA7 (D13) drives the onboard speaker. Start with low volume. |
-| JB | Optional MuseLab PMOD-SWITCH v1.0 | S1–S4 use JB7–JB10. S5–S8 use JB1–JB4. ON reads high. |
-| JC | Optional MuseLab PMOD-LED v1.1 | D0–D3 use JC7–JC10. D4–D7 use JC1–JC4. Each LED lights when its pin is low. |
-| JD | Optional Tiny Tapeout QSPI Pmod for songs 1–63 | JD1 flash CS#, JD2 MOSI, JD3 MISO, JD4 SCLK. JD7–JD8 hold IO2/IO3 high. JD9–JD10 deselect both PSRAM chips. |
+| JA | MuseLab PMOD-AUDIO v1.2 | Physical **JA7** (`ja[4]`, package D13) drives the speaker. |
+| JB | MuseLab PMOD-SWITCH v1.0 | S1–S4 use JB7–JB10. S5–S8 use JB1–JB4. ON reads high. |
+| JC | Optional MuseLab PMOD-LED v1.1 | D0–D3 use JC7–JC10. D4–D7 use JC1–JC4. The LEDs are active low. |
+| JD | Optional Tiny Tapeout QSPI Pmod | JD1–JD4 carry CS#, MOSI, MISO and SCLK. JD7–JD8 hold IO2 and IO3 high. JD9–JD10 deselect both PSRAMs. Leave JD empty for the onboard build. |
 
-The reader sends the standard single-lane `03h` flash command at 8 MHz. [QSPI Pmod pinout](https://github.com/mole99/qspi-pmod#pinout) · [MuseLab module schematics](https://github.com/wuxx/icesugar/tree/master/schematic) · [Arty A7-35T constraints](https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-35-Master.xdc) · [Arty A7-100T constraints](https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-100-Master.xdc)
+The `muselab` build needs the switch module on JB to start playback. For a bare Arty with an audio output, use the board-control build below. [MuseLab schematics](https://github.com/wuxx/icesugar/tree/master/schematic) · [QSPI Pmod pinout](https://github.com/mole99/qspi-pmod#pinout) · [Digilent 35T constraints](https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-35-Master.xdc) · [100T constraints](https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-100-Master.xdc)
 
-## Build and cue a song with the JD profile
+## Try it over JTAG
 
-Read the 35T or 100T marking on the board. For the MuseLab switch and LED modules shown above, run one of these commands in a Vivado-enabled shell from the repository root:
+1. Check the 35T or 100T marking. Run **one** matching command from the repository root in a Vivado shell. The onboard build also needs Python 3 on PATH. The commands build files only.
+2. Connect USB and open **Vivado → Hardware Manager → Open Target → Auto Connect**. Check that the FPGA part matches the board. Right-click the FPGA, choose **Program Device**, select the generated `.bit` and click **Program**. Wait for DONE.
+3. Turn all MuseLab switches OFF, tap **BTN1** to reset and leave S1 OFF for at least 10 ms. Flip **S1 ON**. Steve opens on E4 (about 329.6 Hz). D0, D3, D4, D5 and D6 light for E. D7 follows the audio. The tied D4 continues across bars 4 and 5.
+4. After playback, return S1 to OFF for at least 10 ms. Set the slot and S2 before raising S1 again. S2 OFF gives 16 seconds of Steve, S2 ON gives 8 seconds at the same pitch. BTN1 stops playback. Holding S1 ON through reset or the end of a song does not retrigger it.
+
+| Profile | Build command | Generated bitstream |
+| --- | --- | --- |
+| 100T onboard, MuseLab | `vivado -mode batch -source fpga/build.tcl -tclargs 100T muselab onboard` | `build/arty-flash-100T-muselab-onboard/arty-100T.bit` |
+| 100T JD, MuseLab | `vivado -mode batch -source fpga/build.tcl -tclargs 100T muselab` | `build/arty-flash-100T-muselab/arty-100T.bit` |
+| 35T JD, MuseLab | `vivado -mode batch -source fpga/build.tcl -tclargs 35T muselab` | `build/arty-flash-35T-muselab/arty-35T.bit` |
+| 100T JD, board controls | `vivado -mode batch -source fpga/build.tcl -tclargs 100T` | `build/arty-flash-100T/arty-100T.bit` |
+
+For 35T board controls replace `100T` with `35T` in the last row. **JTAG programming is temporary.** It leaves flash unchanged, including any older scores. Power cycling reloads the existing boot image when JP1 selects QSPI boot.
+
+### Controls
+
+- **MuseLab** uses S1 to start, S2 for speed and S3–S8 for slot selection. Add the weights **1, 2, 4, 8, 16, 32** of the switches that are ON. Only BTN1 is used on the Arty itself.
+- **Board controls** use BTN0 to start, BTN2 held at the cue for fast timing and SW0–SW3 with weights 1, 2, 4, 8. JC is active high.
+- **Standard external switches** use `dip` in place of `muselab`. JB follows physical contact order 1, 2, 3, 4, 7, 8, 9, 10. The first two bits are start and speed. JC is active high.
+
+All profiles sample speed and slot at the debounced cue. A new cue during playback is ignored. For recorded audio, match S2 to the encoding of the clip.
+
+## Arty A7-100T onboard flash
+
+The first 4 MiB are reserved for FPGA configuration. The wrapper redirects slot 0 to ROM and rejects cues for slots 1–15. Moving the slot switches while S1 stays ON cannot turn a rejected cue into a flash read. Slots 16–63 each start at a 256 KiB boundary.
+
+| Slot | Address switches ON | Default combined image | S2 OFF | S2 ON |
+| --- | --- | --- | --- | --- |
+| 0 | None | Steve in ROM | 16 s | 8 s |
+| 1–15 | S3 for slot 1 | Reserved | Silent | Silent |
+| 16 | S7 | Harbor Lights at `0x400000` | 8 s | 4 s |
+| 17 | S3 + S7 | Bubble Trail at `0x440000` | 4 s | 2 s |
+| 18–63 | S4 + S7 for slot 18 | Erased | Silent | Silent |
+
+**Older flash scores** used millisecond durations. This player reads those values as 160 µs units at normal speed, so the older demos last 1.28 s and 0.64 s. Repack from the original score files for the durations above. Scores packed in 160 µs units already match the player.
+
+### Recorded audio in slot 18
+
+The separate 15-second listening test used a 44.1 kHz mono WAV and a **200 kHz** PWM stream. The recording is absent from the repository and the default image. To prepare your own clip, use an integer PCM WAV and run this command from the repository root.
 
 ```sh
-vivado -mode batch -source fpga/build.tcl -tclargs 35T muselab
-vivado -mode batch -source fpga/build.tcl -tclargs 100T muselab
+python score/encode_pwm.py clip.wav --slot 18 -o build/clip.bin
 ```
 
-Program the matching `build/arty-flash-35T-muselab/arty-35T.bit` or `build/arty-flash-100T-muselab/arty-100T.bit` in Vivado Hardware Manager.
+In the Vivado Tcl console, with the repository root as the working directory, create a data-only MCS.
 
-| Build option | Cue | Speed at cue | Song selection |
-| --- | --- | --- | --- |
-| `muselab` | S1 rising | S2 ON doubles speed | S3–S8 have weights 1, 2, 4, 8, 16, 32 |
-| `dip` | First external switch rising | Second external switch ON doubles speed | Remaining six switches have the same weights. This build uses standard pin order on JB and active-high LEDs on JC. |
-| Omit option | BTN0 | Hold BTN2 while cueing for double speed | SW0–SW3 have weights 1, 2, 4, 8 for slots 0–15. JC drives active-high LEDs. |
+```tcl
+write_cfgmem -format mcs -size 16 -interface SPIx1 -loaddata [list up 0x480000 [file normalize build/clip.bin]] [file normalize build/clip.mcs]
+```
 
-With all MuseLab switches OFF, tap BTN1 (reset). Leave S1 OFF for at least 10 ms and then flip it ON. You should hear Steve open on E4. D0, D3, D4, D5 and D6 show the E segment pattern, and D7 follows the audio. The complete built-in phrase lasts 16 seconds. With a programmed Pmod on JD, return S1 to OFF, turn on S3 and, after the first song ends, flip S1 ON again to hear song 1. S4 alone selects song 2. Reprogram the flash to change these external songs.
+A 15-second clip occupies 12,000,004 bytes from `0x480000` through `0xFF1B03`, including the stop word. Check the range in the generated `.prm` file. Follow steps 1–2 of [flash backup](#standalone-boot-and-flash-backup), then choose **Program Configuration Memory Device** with `clip.mcs`. Select **only the configuration file address range** (`use_file`) and enable erase, blank check, program and verify. This replaces the previous recording across slots 18–63. Check that the final erase sector contains no unrelated data after the clip. Compare a fresh readback with the backup outside the updated region and with `clip.bin` inside it.
 
-Slot and speed are latched when the cue is accepted. BTN1 aborts playback in all three builds. Rests and erased external slots leave the speaker and note display quiet. Allow roughly 10 ms for the start control to debounce.
+Reload the onboard `.bit` over JTAG. With S1 OFF, turn on **S2, S4 and S7** only, then raise S1. The display holds A during the clip. Selecting a later occupied slot starts partway through the recording. The flash reader continues across slot boundaries until the stop word.
+
+For experimental 100 kHz playback, encode a separate file with `--normal` and leave S2 OFF. Both rates use 8 MHz SPI. Switching S2 alone changes the frame length and playback speed. Re-encode older 50–100% clips to use the full 0–100% range, with silence at 50%.
+
+### Standalone boot and flash backup
+
+The onboard build produces `arty-100T.mcs` beside the bitstream. It combines FPGA configuration at address zero with a 12 MiB `songs.bin` at `0x400000`. The build checks the image against the configuration bytes, packed songs and erased padding. To change the library, append up to 48 text score paths to the build command, starting at slot 16. Use `-` for gaps.
+
+**Programming the full combined MCS replaces the boot image and every song, including any custom PWM clip.** For a temporary player change, use JTAG alone.
+
+1. Open the USB-JTAG target. In Hardware Manager, right-click the FPGA and select **Add Configuration Memory Device**. Match the flash marking. For the tested S25FL128SAG on the 100T, choose `s25fl128sxxxxxx0-spi-x1_x2_x4` in Vivado 2025.2. [Digilent flash variants](https://files.digilent.com/resources/programmable-logic/documents/S25FL127S_PCN.pdf)
+2. With the indirect flash access bitstream loaded, run `readback_hw_cfgmem -format bin -all -file original-flash.bin [get_property PROGRAM.HW_CFGMEM [current_hw_device]]` in the Vivado Tcl console. Check for exactly 16,777,216 bytes and keep the backup outside the build directory.
+3. For a complete standalone installation choose **Program Configuration Memory Device** with `arty-100T.mcs`. Select the entire device and enable erase, blank check, program and verify. Keep power connected. A data-only update uses the file range described above.
+4. Repeat the readback with a fresh filename, `programmed.bin`. To verify a complete combined image, run the command below, adding the same score arguments used for the build. This check expects the original score image and erased padding. It will flag a separately added PWM clip as a difference.
+5. Power down, fit JP1 for QSPI boot, reconnect USB and wait for DONE. Cue Steve with the same switches used for JTAG.
+
+```sh
+python fpga/verify_mcs.py --readback programmed.bin build/arty-flash-100T-muselab-onboard
+```
+
+## Prepare the JD Pmod library
+
+Run `python score/pack.py -o build/songs.bin` from the repository root. Program and verify this **external Pmod image at offset zero** using the [Tiny Tapeout flash guide](https://tinytapeout.com/guides/configure-flash-qspi-pmod/). Fit the Pmod on JD with power off. With the JD build, S3 selects Harbor Lights in slot 1 and S4 selects Bubble Trail in slot 2. For recorded audio, use the [PWM encoder](../score/encode_pwm.py) and the printed starting offset. With all six address switches, JD accepts external slots 1–63.
 
 ## Run the pin tests
 
-The Icarus tests model the MMCM output and lock delay. Both Arty XDC profiles exclude the MISO input path from static timing analysis. Check flash operation on hardware as well as fabric timing. The ASIC uses a direct MISO sample without the Arty wrapper’s two extra synchronizer stages. Use the Vivado build reports for routed timing and the physical board for a listening test.
+Run from the repository root with Icarus Verilog installed.
 
 ```sh
 mkdir -p build
 iverilog -g2012 -s test_arty_pmods -o build/test_arty_pmods fpga/test_arty_pmods.v fpga/arty_top.v src/flash_player.v src/steve_rom.v
 vvp build/test_arty_pmods
-```
-
-For each build option, the test leaves JD unplugged, cues Steve and measures its opening pitch on JA7, its display on JC and all eight idle levels on JD. It then attaches a flash model, selects an external song and checks its read command, address, pitch and duration. A PWM frame follows the E4 in the same SPI transaction. The test measures its high time and total length at 100 or 200 kHz.
-
-Run the onboard test separately. Its simulation-only STARTUPE2 model delays EOS and absorbs the initial three CCLK cycles. The test also checks that slot 15 stays quiet, changing the selector with S1 held cannot start playback, and slot 16 sends a read to 0x400000 and produces the expected audio.
-
-```sh
-mkdir -p build
 iverilog -g2012 -DARTY_ONBOARD_FLASH -s test_arty_onboard -o build/test_arty_onboard fpga/test_arty_onboard.v fpga/test_arty_pmods.v fpga/arty_top.v src/flash_player.v src/steve_rom.v
 vvp build/test_arty_onboard
 ```
+
+The JD tests cover all three control profiles, Steve with JD empty, and a flash read that switches from E4 to a short PWM pulse. The onboard test checks CCLK handoff through STARTUPE2, a blocked slot-15 cue and a read from slot 16. These tests model the MMCM and flash. The 100 MHz oscillator feeds an 80 MHz fabric clock, with an enable every five cycles for a 16 MHz player rate. Melody timers advance every 16 enables. PWM timers advance on every enable.
+
+The full-range 100T MuseLab onboard build met fabric timing in Vivado 2025.2. A physical Arty test used JTAG and the onboard flash, with the entire flash read back and compared. The 35T board and physical JD QSPI Pmod still need hardware verification. Review `timing.rpt`, `utilization.rpt` and `drc.rpt` in each build directory. Both Arty XDC profiles exclude incoming MISO from static timing analysis. Two 80 MHz synchronizer stages use 25 ns of the 62.5 ns from falling SCK to the sampling edge. Neither the fabric timing report nor the readback proves error-free streaming through the player. The ASIC samples MISO directly.
