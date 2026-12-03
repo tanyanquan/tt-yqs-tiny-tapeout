@@ -29,8 +29,8 @@ For the external slots, the testbench supplies a mode-0 SPI NOR model. It sample
 
 - A hand-encoded song in slot 63 checks address FC0000h, note pitch, note and rest durations at both speeds, and replay after releasing the cue.
 - A score packed into slot 3 begins with a nominal 125 ms rest (781 units, 124.96 ms). The test measures the first audio edge from the cue, then checks that D-flat and C-sharp both have a 1804 µs half-period while the digit changes from `d` to `C`.
-- `pwm_stream_at_16mhz` checks pulse widths, frame boundaries and the final stop at both 200 kHz and 100 kHz through the 8 MHz SPI and audio pins.
-- `mixed_records_at_16mhz` checks every audio edge when one flash read alternates between notes, PWM and a rest. It covers widths 39, 40, 160 and 161, a different letter and a two-unit A at both speeds.
+- `pwm_stream_at_16mhz` sweeps every nonconstant width at both 200 kHz and 100 kHz, with a 35 ns simulated MISO delay after falling SCK. It checks pulse and frame timing through the Tiny Tapeout pins. This exercises the ASIC interface. The Arty wrapper and physical board delays are outside this simulation.
+- `mixed_records_at_16mhz` checks every audio edge when one flash read alternates between notes, PWM and a rest. It covers repeated 0% and 100% frames, one-clock pulses, the 160/161 width boundary, a different letter and a two-unit A at both speeds. A zero-width PWM frame keeps playing, while a zero-period sounding note ends the read.
 - Empty, erased and invalid records end playback. Reset is exercised midway through an address and during a sounding note. The tests also cover start held through reset and release of the Pmod pins when the chip is deselected.
 - The bench plays an external test song, built-in Steve and a packed demo in succession, without resetting between sources. It measures the opening pitches of both external demos and checks the recorded SPI addresses. Changing song or speed switches after a cue must leave the current playback intact.
 

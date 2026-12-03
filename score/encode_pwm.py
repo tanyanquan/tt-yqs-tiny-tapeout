@@ -54,20 +54,18 @@ def encode_pwm(path, slot, normal=False):
             raise ValueError(f"clip and stop word exceed available flash from slot {slot}")
         peak = max(map(abs, mono_samples(wav))) or 1
         wav.rewind()
-        codes = bytearray(round(125 + 124 * x / peak) for x in mono_samples(wav))
+        codes = bytearray(round(125 + 125 * x / peak) for x in mono_samples(wav))
     codes.append(codes[-1])  # Hold the final sample until its interval ends.
 
-    # Each record restarts high. A half-period of at least half the frame
-    # prevents a second toggle. Map code 125 (silence) to 75% duty, and
-    # codes 0..250 to 50..100%. Carry sub-clock error between records.
-    scale = 500 * carrier
+    # Full range: codes 0/125/250 mean 0/50/100 percent duty.
+    # Carry fractional high time forward to the next frame.
+    scale = 250 * carrier
     residual = scale // 2
     payload = bytearray(4 * frames)
     for i in range(frames):
         left, frac = divmod(i * rate, carrier)
         sample = codes[left] * (carrier - frac) + codes[left + 1] * frac
-        extra, residual = divmod(sample * ticks + residual, scale)
-        width = ticks // 2 + extra
+        width, residual = divmod(sample * ticks + residual, scale)
         struct.pack_into(">I", payload, 4 * i, 0x20000001 | (width << 16))
     payload.extend(END)
     return payload

@@ -34,18 +34,18 @@ module flash_player (
     wire [2:0] next_letter = record[31:29];
     wire [12:0] next_period = record[28:16];
     wire [15:0] next_units = record[15:0];
-    wire stop_record = (next_units == 16'd0) || (next_units == 16'hffff) ||
-                       ((next_letter != 0) && (next_period == 0));
     reg active_event;
     reg [15:0] units_left;
     reg [7:0] ticks_left;
     reg [12:0] half_period, half_left;
     reg [2:0] letter;
-    // Only an external one-unit A with a width of 40..160 is PWM.
+    // Only an external one-unit A with a width of 0..160 is PWM.
     // Decode the buffered flash word at load, before prefetch overwrites it.
     wire next_pwm = !select_n && (shift[31:29] == 3'd1) &&
-                    (shift[15:0] == 16'd1) && (shift[28:16] >= 13'd40) &&
+                    (shift[15:0] == 16'd1) &&
                     (shift[28:16] <= 13'd160);
+    wire stop_record = (next_units == 16'd0) || (next_units == 16'hffff) ||
+                       (!next_pwm && (next_letter != 0) && (next_period == 0));
     reg pwm;
     reg [3:0] phase;
     // Clock enables only. SPI runs at the full player rate in both modes.
@@ -124,7 +124,7 @@ module flash_player (
                 pwm <= next_pwm;
                 active_event <= !stop_record;
                 letter <= stop_record ? 3'd0 : next_letter;
-                audio <= !stop_record && (next_letter != 0);
+                audio <= !stop_record && (next_letter != 0) && (next_period != 0);
                 half_period <= next_period;
                 half_left <= next_period;
                 units_left <= next_units;
@@ -139,7 +139,8 @@ module flash_player (
                 end else begin
                     ticks_left <= ticks_left - 1'b1;
                 end
-                if (letter != 0) begin
+                // PWM stays low after the first falling edge, even at width zero.
+                if (letter != 0 && (!pwm || audio)) begin
                     if (half_left == 13'd1) begin
                         half_left <= half_period;
                         audio <= !audio;

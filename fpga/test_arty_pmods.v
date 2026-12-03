@@ -78,7 +78,7 @@ module check_arty_profile #(parameter PROFILE = 0) (
         .ja7_audio(audio), .jc(jc), .jd(jd)
     );
     reg flash_connected = 0, watch_empty_jd = 0;
-    test_flash #(.SONG(SONG), .PWM_WIDTH(FAST ? 60 : 120)) flash (
+    test_flash #(.SONG(SONG), .PWM_WIDTH(FAST ? 20 : 40)) flash (
         .cs_n(!flash_connected || jd[0]), .sclk(jd[3]), .mosi(jd[1]), .miso(jd[2])
     );
     always @(jd) begin
@@ -140,7 +140,7 @@ module check_arty_profile #(parameter PROFILE = 0) (
             $fatal(1, "%m wrong song duration");
         note_start = $time;
         @(negedge audio);
-        if ($time-note_start != (FAST ? 3750 : 7500))
+        if ($time-note_start != (FAST ? 1250 : 2500))
             $fatal(1, "%m wrong PWM high time");
         @(posedge jd[0]);
         if ($time-note_start != (FAST ? 5000 : 10000))

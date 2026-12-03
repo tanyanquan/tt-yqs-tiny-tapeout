@@ -31,10 +31,11 @@ GATES = os.environ.get("GATES") == "yes"
 class SerialNor:
     """Model a mode-0 SPI NOR's 03h read command using only bidirectional pins."""
 
-    def __init__(self, dut, contents):
+    def __init__(self, dut, contents, miso_delay_ns=15):
         self.dut = dut
         self.contents = contents  # A sparse {byte address: byte value} mapping.
         self.addresses = []
+        self.miso_delay_ns = miso_delay_ns
 
     async def run(self):
         dut = self.dut
@@ -65,6 +66,9 @@ class SerialNor:
                 if previous_clk and not clock and bits >= 32:
                     offset, bit = divmod(bits - 32, 8)
                     byte = self.contents.get(address + offset, 0xFF)
+                    # The pin-settling wait above is part of the response delay.
+                    if self.miso_delay_ns > 15:
+                        await Timer(self.miso_delay_ns - 15, unit="ns")
                     dut.uio_in.value = MISO if byte & (0x80 >> bit) else 0
             else:
                 dut.uio_in.value = MISO  # Simulate a pull-up on the released data pin.
@@ -171,15 +175,14 @@ async def pwm_stream_at_16mhz(dut):
     cases = [(6, 80), (7, 160)]
     widths = {}
     for slot, frame in cases:
-        # Include both extremes and a repeated pulse, which must still
-        # restart high each frame even though the display stays unchanged.
-        widths[slot] = [frame // 2, frame - 1, frame * 3 // 4,
-                        frame * 3 // 4, frame // 2 + 1, frame - 2] * 5
+        # Every nonconstant duty cycle has exactly two edges per frame.
+        # The mixed test below checks 0% and 100%, which can merge frames.
+        widths[slot] = [frame // 2] * 2 + list(range(1, frame))
         store(memory, slot, b"".join(event("A", w, 1) for w in widths[slot]) + bytes(4))
 
     dut.uio_in.value = MISO
     await reset(dut)
-    flash = SerialNor(dut, memory)
+    flash = SerialNor(dut, memory, miso_delay_ns=35)
     cocotb.start_soon(flash.run())
     for slot, frame in cases:
         await start(dut, slot, fast=(frame == 80))
@@ -205,20 +208,24 @@ async def pwm_stream_at_16mhz(dut):
 @cocotb.test()
 async def mixed_records_at_16mhz(dut):
     """Check both inclusive bounds and every near miss in one SPI read."""
-    # Widths just outside 40..160, another letter, and a two-unit A
-    # must all use score timing. A full-duty pulse stays high to its end.
-    records = [
-        ("A", 39, 1, 16), ("A", 40, 1, 1), ("A", 160, 1, 1),
-        ("R", 0, 1, 16), ("A", 161, 1, 16), ("A", 60, 1, 1),
-        ("B", 60, 1, 16), ("A", 60, 2, 16), ("A", 60, 1, 1),
-    ]
     memory = {}
-    store(memory, 8, b"".join(event(l, w, n) for l, w, n, _ in records) + bytes(4))
     dut.uio_in.value = MISO
     await reset(dut)
     flash = SerialNor(dut, memory)
     cocotb.start_soon(flash.run())
     for fast in (False, True):
+        frame = 80 if fast else 160
+        # Zero-width PWM must not stop the read. Back-to-back 100% frames
+        # must not glitch. A width above 160, a different letter and a
+        # multi-unit A must still use the 16-clock melody tick.
+        records = [
+            ("A", 0, 1, 1), ("A", 1, 1, 1), ("A", frame, 1, 1),
+            ("A", frame, 1, 1), ("A", 0, 1, 1), ("A", 0, 1, 1),
+            ("A", 39, 1, 1), ("A", 40, 1, 1), ("A", 160, 1, 1),
+            ("R", 0, 1, 16), ("A", 161, 1, 16), ("A", 60, 1, 1),
+            ("B", 60, 1, 16), ("A", 60, 2, 16), ("A", frame, 1, 1),
+        ]
+        store(memory, 8, b"".join(event(l, w, n) for l, w, n, _ in records) + bytes(4))
         edges = []
         monitor = cocotb.start_soon(record_audio(dut, edges))
         await start(dut, 8, fast)
@@ -227,11 +234,15 @@ async def mixed_records_at_16mhz(dut):
         expected = []
         level = 0
         for letter, width, units, scale in records:
-            clocks = (80 if fast else 160) * units * scale
-            if level != int(letter != "R"):
+            clocks = frame * units * scale
+            if level != int(letter != "R" and width > 0):
                 level ^= 1
                 expected.append((elapsed, level))
-            if width:
+            if scale == 1:
+                if 0 < width < frame:
+                    level = 0
+                    expected.append((elapsed + width, level))
+            elif width:
                 for offset in range(width * scale, clocks, width * scale):
                     level ^= 1
                     expected.append((elapsed + offset, level))
@@ -255,6 +266,7 @@ async def erased_invalid_and_reset(dut):
     store(memory, 1, bytes(4))
     store(memory, 2, event("E", 0, 25))
     store(memory, 3, event("D", 120, 100) + bytes(4))
+    store(memory, 4, event("A", 0, 2) + event("E", 100, 100) + bytes(4))
     dut.uio_in.value = MISO
     await reset(dut, controls=1)
     flash = SerialNor(dut, memory)
@@ -263,8 +275,8 @@ async def erased_invalid_and_reset(dut):
     assert_quiet(dut)
     assert flash.addresses == []
 
-    # Slot 5 is erased, slot 1 is empty, slot 2 contains a malformed note.
-    for slot in (5, 1, 2):
+    # Zero width is valid only for a PWM record or a rest.
+    for slot in (5, 1, 2, 4):
         await start(dut, slot)
         await Timer(300, unit="us")
         assert flash.addresses[-1] == slot * SLOT_SIZE
@@ -275,7 +287,7 @@ async def erased_invalid_and_reset(dut):
     assert not int(dut.uio_out.value) & FLASH_CS
     await reset(dut, controls=(3 << 2) | 1)
     await Timer(300, unit="us")
-    assert flash.addresses == [5*SLOT_SIZE, SLOT_SIZE, 2*SLOT_SIZE]
+    assert flash.addresses == [5*SLOT_SIZE, SLOT_SIZE, 2*SLOT_SIZE, 4*SLOT_SIZE]
     assert_quiet(dut)
 
     await start(dut, 3)

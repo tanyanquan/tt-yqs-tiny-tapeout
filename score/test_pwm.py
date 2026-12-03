@@ -23,12 +23,19 @@ class PwmTest(unittest.TestCase):
         # Four 32 kHz samples, unsigned PCM. Reference widths are differences
         # of rounded cumulative high times for an ideal piecewise-linear ramp.
         self.write(bytes([4, 128, 252, 128]))
-        fast = [40, 43, 47, 50, 53, 56, 59, 62, 66, 68, 72, 75, 79,
-                78, 75, 72, 69, 65, 63, 60, 60, 60, 60, 60, 60]
-        normal = [80, 93, 106, 118, 132, 143, 157, 150, 138, 124, 120, 120, 120]
+        fast = [0, 6, 13, 19, 26, 32, 38, 45, 51, 58, 64, 70, 77,
+                77, 70, 64, 58, 51, 45, 40, 40, 40, 40, 40, 40]
+        normal = [0, 26, 51, 77, 102, 128, 154, 140, 116, 89, 80, 80, 80]
         for normal_mode, widths in [(False, fast), (True, normal)]:
             expected = b"".join(bytes([0x20, w, 0, 1]) for w in widths) + bytes(4)
             self.assertEqual(encode_pwm(self.path, 1, normal_mode), expected)
+
+    def test_full_range_and_stop(self):
+        for normal, ticks in [(False, 80), (True, 160)]:
+            self.write(bytes([1, 128, 255, 255, 1]), 16_000_000 // ticks)
+            widths = [0, ticks // 2, ticks, ticks, 0]
+            frames = b"".join(bytes([0x20, w, 0, 1]) for w in widths)
+            self.assertEqual(encode_pwm(self.path, 18, normal), frames + bytes(4))
 
     def test_downmix_silence_and_common_rates(self):
         for width in (2, 3, 4):
@@ -37,12 +44,12 @@ class PwmTest(unittest.TestCase):
                 pair = b"".join(v.to_bytes(width, "little", signed=True)
                                 for v in (sample, -sample))
                 self.write(pair * (rate // 100), rate, width, channels=2)
-                self.assertEqual(encode_pwm(self.path, 1), b"\x20\x3c\0\1" * 2000 + bytes(4))
+                self.assertEqual(encode_pwm(self.path, 1), b"\x20\x28\0\1" * 2000 + bytes(4))
 
     def test_stop_word_at_flash_boundary(self):
         # One record per input sample. Exactly one slot including the stop.
         self.write(bytes([128]) * 65535, 200_000)
-        record = b"\x20\x3c\0\1"
+        record = b"\x20\x28\0\1"
         self.assertEqual(encode_pwm(self.path, 63), record * 65535 + bytes(4))
         # Crossing into another slot adds no padding or intermediate stop.
         self.write(bytes([128]) * 65537, 200_000)

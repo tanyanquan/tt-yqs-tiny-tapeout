@@ -2,7 +2,7 @@
 
 The Arty bitstream includes the original eight bars of *Le Poisson Steve* in slot 0. Plug the MuseLab speaker into **JA**, select slot 0, and cue the song with **JD empty**. Choose either the **100T onboard flash** build below for 48 songs with JD free or the **JD Pmod** build for 63 songs. The Arty uses the same fixed 16 MHz player as the ASIC. Its MMCM derives an 80 MHz fabric clock from the 100 MHz oscillator. One enable every five fabric cycles gives the player a tick every 62.5 ns. The player advances melody timers every 16 ticks and PWM timers every tick.
 
-Scores and PWM clips from the 79/159 revision work unchanged. Repack earlier millisecond-format scores before using the new bitstream. The onboard build script packs text scores. For a PWM clip on JD, use the [recorded audio instructions](../README.md#play-recorded-audio-at-16-mhz) and program the compact file at the printed offset. Cue its first slot with S2 ON for the default 200 kHz file or OFF for a 100 kHz file built with `--normal`. With board controls, BTN2 takes the place of S2. The digit pattern stays on A during PWM playback.
+Scores from the 79/159 revision work unchanged. Re-encode older clips for 0–100% PWM with silence at 50%. Repack earlier millisecond-format scores before using the new bitstream. The onboard build script packs text scores. For a PWM clip on JD, use the [recorded audio instructions](../README.md#play-recorded-audio-at-16-mhz) and program the compact file at the printed offset. Cue its first slot with S2 ON for the default 200 kHz file or OFF for a 100 kHz file built with `--normal`. With board controls, BTN2 takes the place of S2. The digit pattern stays on A during PWM playback.
 
 ## Arty A7-100T onboard flash
 
@@ -93,7 +93,7 @@ Slot and speed are latched when the cue is accepted. BTN1 aborts playback in all
 
 ## Run the pin tests
 
-The Icarus tests model the MMCM output and lock delay. Use the Vivado build reports for routed timing and the physical board for a listening test.
+The Icarus tests model the MMCM output and lock delay. Both Arty XDC profiles exclude the MISO input path from static timing analysis. Check flash operation on hardware as well as fabric timing. The ASIC uses a direct MISO sample without the Arty wrapper’s two extra synchronizer stages. Use the Vivado build reports for routed timing and the physical board for a listening test.
 
 ```sh
 mkdir -p build

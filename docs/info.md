@@ -2,24 +2,24 @@
 
 Song 0 is the complete eight-bar *Le Poisson Steve* lead. An on-chip ROM feeds the player directly, with flash chip-select high and the serial clock low throughout playback. The clock divider, note timer, display and speaker are shared with songs 1–63.
 
-Set the project clock to **16 MHz** for all playback. The player checks each flash record as it arrives. Letter A, duration 1 and a half-period from 40 through 160 together select PWM. Every other playable record, including every on-chip note, uses melody timing. The score packer reserves duration 1 exclusively for the PWM encoder. It accepts 2–65,534 units for every note or rest.
+Set the project clock to **16 MHz** for all playback. The player checks each flash record as it arrives. Letter A, duration 1 and a width from 0 through 160 together select PWM. Every other playable record, including every on-chip note, uses melody timing. The score packer reserves duration 1 exclusively for the PWM encoder. It accepts 2–65,534 units for every note or rest.
 
-A PWM tick is one project clock (62.5 ns). For melodies a four-bit counter enables the timers once every 16 clocks (1 µs). Every sounding record starts high and toggles after each half-period until the next record takes over. A long record makes a square wave. A short record can end after just one high pulse. Varying that pulse width from record to record produces PWM for the Audio Pmod's filter.
+A PWM tick is one project clock (62.5 ns). For melodies a four-bit counter enables the timers once every 16 clocks (1 µs). A melody note starts high and toggles every half-period. A PWM frame stays high only for its programmed width, then stays low for the rest of the frame. Zero width holds the pin low for the entire frame. Full width holds it high.
 
 The optional 16 MiB QSPI Pmod uses single-lane mode-0 SPI (03h, 24-bit address). SCK runs at 8 MHz for both scores and clips. The player fetches the next 32 bits in 64 clocks, within even the shortest 80-clock record. SCK pauses low between fetches. Both PSRAMs stay deselected.
 
-Slot N starts at N × 262144 bytes for N from 1 to 63. The first 256 KiB are reserved. The score packer limits a song to one slot. PWM clips can continue across slot boundaries in the same read until the final stop word. Reserve every slot the encoder reports. Existing 79/159 payloads work unchanged. Repack older scores that use millisecond durations.
+Slot N starts at N × 262144 bytes for N from 1 to 63. The first 256 KiB are reserved. The score packer limits a song to one slot. PWM clips can continue across slot boundaries in the same read until the final stop word. Reserve every slot the encoder reports. Earlier 79/159 scores remain compatible. Re-encode older clips to use the full output range. Repack older scores that use millisecond durations.
 
 | Bits in the big-endian 32-bit record | Meaning |
 | --- | --- |
 | 31–29 | 0 for rest or 1–7 for A–G. PWM uses A. |
-| 28–16 | Half-period in playback ticks, 1–8191 for sound or 0 for rest. |
+| 28–16 | Score half-period in µs (1–8191) or 0 for rest. For PWM this field gives the high time in 62.5 ns clocks. |
 | 15–0 | 1–65,534 units. Each unit lasts 160 playback ticks with `ui_in[1]` low or 80 with it high. |
 
-Zero or 65,535 units end playback, as does a nonzero letter with zero half-period. Erased flash therefore stops the player.
+Zero or 65,535 units end playback. A nonzero letter with zero half-period also stops playback except for the valid zero-width PWM word `20 00 00 01`. Erased flash therefore stops the player.
 
 - The opening E4 is `A5 ED 0C 35`. It toggles every 1,517 melody ticks for 3,125 units, lasting 500 ms or 250 ms at double speed. The score packer rounds cumulative event boundaries to avoid drift. Tied D4 plays continuously across bars 4 and 5. Written flats and sharps retain their letters, so Db4 and C#4 sound alike and display d and C.
-- At 16 MHz with fast timing, `20 3C 00 01` lasts 80 clocks, high for 60 and low for 20. This 75% duty cycle is the encoder's silence level. Widths of 40–80 clocks give one pulse per 5 µs frame (200 kHz). With normal timing use a separately encoded 100 kHz clip with widths of 80–160 clocks. Idle drives the pin low.
+- With fast timing, widths of 0–80 clocks cover 0–100% duty in each 5 µs frame (200 kHz). The encoder maps silence to 50% duty, so `20 28 00 01` is high for 40 clocks and low for 40. Normal timing uses separately encoded 100 kHz clips with widths of 0–160 clocks. Idle drives the pin low.
 
 ## How to test
 
