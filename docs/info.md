@@ -2,26 +2,29 @@
 
 Song 0 is the complete eight-bar *Le Poisson Steve* lead. An on-chip ROM feeds the player directly, with flash chip-select high and the serial clock low throughout playback. The clock divider, note timer, display and speaker are shared with songs 1â€“63.
 
-For songs 1â€“63, the player reads a 16 MiB Winbond flash on the optional Tiny Tapeout QSPI Pmod. It uses the standard single-bit SPI read command (0x03), a 24-bit byte address and a 500 kHz serial clock, derived from the 1 MHz project clock. The flash advances its own address. The chip prefetches each four-byte event while the preceding note plays and pauses the serial clock between fetches. Both PSRAMs stay deselected.
+Set the project clock to **1 MHz for scores** and **16 MHz for recorded audio**. The chip has no mode bit. Every sounding record starts high and toggles after each half-period until the next record takes over. A long record makes a square wave. A short record can end after just one high pulse. Varying that pulse width from record to record produces PWM for the Audio Pmod's filter.
 
-Flash song N starts at byte address N Ã— 262144 for N = 1 through 63. The first 256 KiB are reserved. Old flash images still work because every external song keeps its address. Each slot has room for 65,535 sounding or rest events and one end marker. The packer enforces that limit. The hardware follows the stream until a stop record, so a hand-built image must terminate every used slot.
+The optional 16 MiB QSPI Pmod uses single-lane mode-0 SPI (03h, 24-bit address). SCK runs at half the project clock, 500 kHz for scores or 8 MHz for clips. The player fetches the next 32 bits in 64 clocks, within even the shortest 80-clock record. SCK pauses low between fetches. Both PSRAMs stay deselected.
+
+Slot N starts at N × 262144 bytes for N from 1 to 63. The first 256 KiB are reserved. The score packer limits a song to one slot. PWM clips can continue across slot boundaries in the same read until the final stop word. Reserve every slot the encoder reports. Repack old songs because this revision changes the duration unit.
 
 | Bits in the big-endian 32-bit record | Meaning |
 | --- | --- |
-| 31â€“29 | Written note letter, with 0 for rest and 1 through 7 for A through G. For example, B-flat displays `b` and A-sharp displays `A` at the same pitch. |
-| 28â€“16 | Half-period in microseconds at 1 MHz. Sounding notes use 1â€“8191. A rest is encoded with 0. |
-| 15â€“0 | Duration of 1â€“65,534 ms at normal speed. A duration of 0 or 65,535 ends playback, including in erased slots. |
+| 31–29 | 0 for rest or 1–7 for A–G. PWM uses A. |
+| 28–16 | Half-period in project clocks, 1–8191 for sound or 0 for rest. |
+| 15–0 | 1–65,534 units. Each unit lasts 160 clocks with `ui_in[1]` low or 80 with it high. |
 
-The chip displays the letter stored in each event. For example, separately written `Db4` and `C#4` sound alike and display `d` and `C` in turn. A tie keeps the first letter for the whole note. If an older flash image shows a different letter from the one in your score, repack the original score at its original BPM using the packer's `--slot` option. Program and verify the new slot image at the decimal offset the packer prints.
+Zero or 65,535 units end playback, as does a nonzero letter with zero half-period. Erased flash therefore stops the player.
 
-A sounding letter with half-period zero also ends playback. For example, the opening E4 of Steve is four bytes `A5 ED 01 F4`: letter E, 1517 Âµs per half-cycle and 500 ms duration. Double speed halves the duration and preserves pitch.
+- At 1 MHz the opening E4 is `A5 ED 0C 35`. It toggles every 1,517 clocks for 3,125 units, lasting 500 ms or 250 ms at double speed. The score packer rounds cumulative event boundaries to avoid drift. Tied D4 plays continuously across bars 4 and 5. Written flats and sharps retain their letters, so Db4 and C#4 sound alike and display d and C.
+- At 16 MHz with fast timing, `20 3C 00 01` lasts 80 clocks, high for 60 and low for 20. This 75% duty cycle is the encoder's silence level. Widths of 40–80 clocks give one pulse per 5 µs frame (200 kHz). With normal timing use a separately encoded 100 kHz clip with widths of 80–160 clocks. Idle drives the pin low.
 
 ## How to test
 
 1. With power off, plug the Tiny Tapeout Audio Pmod into **OUTPUT**. Set its jumper to **Piezo** for the onboard sounder or **Phono** for the 3.5 mm jack. Built-in Steve plays with BIDIR empty.
-2. To play the external songs as well, fit the Tiny Tapeout QSPI Pmod directly into **BIDIR**. Program and verify the library at decimal offset 0 following the project README. Disconnect the flasher and return the board to playback mode, for example by cycling power. Leave all eight BIDIR pins as inputs on the demo board's RP2 (`uio_oe_pico = 0`) so the ASIC and flash control the bus. [Flash programming](https://tinytapeout.com/guides/configure-flash-qspi-pmod/) Â· [Demo-board controls](https://tinytapeout.com/guides/get-started-demoboard-etr/#uio_oe_pico)
-3. Select the project and set its clock to 1 MHz. Hold start low, apply active-low reset for at least one rising clock edge, then release reset. Allow the synchronizer to see the low cue before starting.
-4. Set `ui_in[7:2]` to a six-bit binary slot number and `ui_in[1]` to the desired speed. Hold them stable before and through the rising start cue on `ui_in[0]`. The chip latches both for this playback. Slot 0 begins on E4, shows E on the digit and plays for 16 seconds, or 8 seconds at double speed.
+2. To play the external songs as well, fit the Tiny Tapeout QSPI Pmod directly into **BIDIR**. Program and verify a score library at offset 0 or a compact clip at the offset printed by the encoder. Disconnect the flasher and return the board to playback mode, for example by cycling power. Leave all eight BIDIR pins as inputs on the demo board's RP2 (`uio_oe_pico = 0`) so the ASIC and flash control the bus. [Flash programming](https://tinytapeout.com/guides/configure-flash-qspi-pmod/) Â· [Demo-board controls](https://tinytapeout.com/guides/get-started-demoboard-etr/#uio_oe_pico)
+3. Select the project and set its clock to 1 MHz for scores or 16 MHz for clips. Hold start low, apply active-low reset for at least one rising clock edge, then release reset. Allow the synchronizer to see the low cue before starting.
+4. Set `ui_in[7:2]` to a six-bit binary slot number and `ui_in[1]` to the desired score speed or the clip setting (high by default, low for `--normal`). Hold them stable before and through the rising start cue on `ui_in[0]`. The chip latches both for this playback. At 1 MHz slot 0 begins on E4, shows E on the digit and plays for 16 seconds, or 8 seconds at double speed.
 5. Release start and raise it again after playback to replay. A cue held high through reset must first be released. An end marker silences the speaker and blanks the digit.
 
 ## External hardware
@@ -32,8 +35,8 @@ A sounding letter with half-period zero also ends playback. For example, the ope
 | BIDIR 4, 5 | Flash IO2 and IO3 held high |
 | BIDIR 6, 7 | PSRAM A and B chip-selects held high |
 | Dedicated outputs 0â€“6 | Seven-segment A through G, active-high |
-| Dedicated output 7 | Square-wave audio |
+| Dedicated output 7 | Square-wave or PWM audio |
 
-On the ETR demo board, OUTPUT J16 pin 10 carries `uo_out[7]` to the Audio Pmod's buffered input. The one-bit waveform toggles at the note frequency and feeds the Pmod's analog filter. Outputs 0â€“6 drive the note letter on the onboard digit. Its decimal point shares output 7 and can glow during tones. Both Pmods take 3.3 V and ground from their respective headers. [TT audio pinout](https://tinytapeout.com/specs/pinouts/#audio-output) Â· [Audio Pmod schematic](https://github.com/MichaelBell/tt-audio-pmod/blob/main/tt-audio-pmod.pdf) Â· [Demo-board design](https://github.com/TinyTapeout/tt-demo-pcb)
+On the ETR demo board, OUTPUT J16 pin 10 carries `uo_out[7]` to the Audio Pmod's buffered input. The one-bit waveform feeds the Pmod's analog filter. Outputs 0â€“6 drive the note letter on the onboard digit. Its decimal point shares output 7 and can glow during tones. Both Pmods take 3.3 V and ground from their respective headers. [TT audio pinout](https://tinytapeout.com/specs/pinouts/#audio-output) Â· [Audio Pmod schematic](https://github.com/MichaelBell/tt-audio-pmod/blob/main/tt-audio-pmod.pdf) Â· [Demo-board design](https://github.com/TinyTapeout/tt-demo-pcb)
 
 The QSPI Pmod on BIDIR J15 uses the Winbond W25Q128JV flash. Its factory quad-enable setting supports the player's single-lane mode-0 read (`0x03`). MISO is an ASIC input, and the other seven BIDIR pins are ASIC outputs while the project is selected. The player holds both RAM selects high and issues only reads. [QSPI Pmod pinout](https://github.com/mole99/qspi-pmod#pinout) Â· [Winbond read command, section 8.2.6](https://www.mouser.com/datasheet/2/949/w25q128jv_revf_03272018_plus-1489608.pdf#page=29)

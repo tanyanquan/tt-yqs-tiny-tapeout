@@ -3,9 +3,9 @@ project:
   title:        "Le Poisson Steve"
   author:       "Tan Yan Quan"
   discord:      "mr_wakyu"      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
-  description:  "Built-in Le Poisson Steve melody and 63 additional song slots on an optional Tiny Tapeout QSPI Pmod"
+  description:  "1 MHz built-in melody and optional QSPI Pmod for more scores or 16 MHz PWM audio"
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
-  clock_hz:     1000000
+  clock_hz:     16000000
 
   # How many tiles your design occupies? A single tile is about 340x160 uM.
   tiles: "1x1"          # Valid values: 1x1, 1x2, 2x2, 3x2, 4x2, 3x4 or 4x4
@@ -27,7 +27,7 @@ project:
 pinout:
   # Inputs
   ui[0]: "Start (rising edge)"
-  ui[1]: "Double speed (sampled at start)"
+  ui[1]: "Fast timing (80 vs 160 clocks, sampled at start)"
   ui[2]: "Song number, bit 0"
   ui[3]: "Song number, bit 1"
   ui[4]: "Song number, bit 2"
@@ -43,7 +43,7 @@ pinout:
   uo[4]: "Seven-segment E"
   uo[5]: "Seven-segment F"
   uo[6]: "Seven-segment G"
-  uo[7]: "Mono square-wave audio"
+  uo[7]: "Mono square wave or PWM"
 
   # Bidirectional pins
   uio[0]: "Flash chip select (active low)"

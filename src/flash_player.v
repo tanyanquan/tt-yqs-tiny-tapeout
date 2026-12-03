@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 `default_nettype none
 
-// Each ce is one microsecond. The flash uses mode 0 with a 500 kHz serial
-// clock. Its continuous 03h read may pause with SCLK low between records.
+// The mode 0 flash uses a serial clock at half the player enable rate.
+// Its continuous 03h read may pause with SCLK low between records.
 module flash_player (
     input  wire       clk,
     input  wire       rst_n,
@@ -33,19 +33,19 @@ module flash_player (
     wire [31:0] record = select_n ? steve_record : shift;
     wire [2:0] next_letter = record[31:29];
     wire [12:0] next_period = record[28:16];
-    wire [15:0] next_ms = record[15:0];
-    wire stop_record = (next_ms == 16'd0) || (next_ms == 16'hffff) ||
+    wire [15:0] next_units = record[15:0];
+    wire stop_record = (next_units == 16'd0) || (next_units == 16'hffff) ||
                        ((next_letter != 0) && (next_period == 0));
     reg active_event;
-    reg [15:0] ms_left;
-    reg [9:0] us_left;
+    reg [15:0] units_left;
+    reg [7:0] ticks_left;
     reg [12:0] half_period, half_left;
     reg [2:0] letter;
-    wire event_ends = (us_left == 0) && (ms_left == 16'd1);
+    wire event_ends = (ticks_left == 0) && (units_left == 16'd1);
     wire take_record = (state == READY) && (!active_event || event_ends);
     wire cue = (state == IDLE) && start && !previous_start;
     wire shifting = (state == COMMAND) || (state == RECEIVE);
-    wire [9:0] ms_reload = fast ? 10'd499 : 10'd999;
+    wire [7:0] tick_reload = fast ? 8'd79 : 8'd159;
 
     // The NOR ends a read on any CS rising edge. A dedicated flop avoids
     // combinational pulses as the controller changes between transfer states.
@@ -95,15 +95,15 @@ module flash_player (
         end
     end
 
-    // Prefetch takes 64 us; the shortest allowed event is 500 us. Installing
+    // Prefetch takes 64 ticks. The shortest allowed event is 80 ticks. Installing
     // the next record on the final tick keeps SPI timing out of musical time.
     always @(posedge clk) begin
         if (!rst_n) begin
             active_event <= 1'b0;
             letter <= 0;
             audio <= 1'b0;
-            ms_left <= 16'd0;
-            us_left <= 10'd0;
+            units_left <= 16'd0;
+            ticks_left <= 8'd0;
             half_period <= 13'd0;
             half_left <= 13'd0;
         end else if (ce) begin
@@ -113,14 +113,14 @@ module flash_player (
                 audio <= !stop_record && (next_letter != 0);
                 half_period <= next_period;
                 half_left <= next_period;
-                ms_left <= next_ms;
-                us_left <= ms_reload;
+                units_left <= next_units;
+                ticks_left <= tick_reload;
             end else if (active_event) begin
-                if (us_left == 0) begin
-                    us_left <= ms_reload;
-                    ms_left <= ms_left - 1'b1;
+                if (ticks_left == 0) begin
+                    ticks_left <= tick_reload;
+                    units_left <= units_left - 1'b1;
                 end else begin
-                    us_left <= us_left - 1'b1;
+                    ticks_left <= ticks_left - 1'b1;
                 end
                 if (letter != 0) begin
                     if (half_left == 13'd1) begin

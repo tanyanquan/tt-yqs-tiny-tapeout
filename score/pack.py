@@ -23,14 +23,15 @@ def encode_score(path, bpm):
         raise ValueError("BPM must be positive")
     data = bytearray()
     ticks_elapsed = 0
-    previous_ms = 0
+    previous_units = 0
     for bar, pitch, midi, ticks in read_events(path):
         ticks_elapsed += ticks
+        # At 1 MHz a normal unit is 160 clocks. A sixteenth is 15 / BPM seconds.
         # Round each absolute boundary so fractional tick lengths never accumulate drift.
-        end_ms = (15_000 * ticks_elapsed + bpm // 2) // bpm
-        duration_ms = end_ms - previous_ms
-        if not 1 <= duration_ms <= 65_534:
-            raise ValueError(f"bar {bar}: {pitch} lasts {duration_ms} ms (expected 1 to 65534)")
+        end_units = (93_750 * ticks_elapsed + bpm // 2) // bpm
+        duration_units = end_units - previous_units
+        if not 1 <= duration_units <= 65_534:
+            raise ValueError(f"bar {bar}: {pitch} lasts {duration_units} units (expected 1 to 65534)")
         half_period = 0
         letter = 0
         if midi is not None:
@@ -38,9 +39,9 @@ def encode_score(path, bpm):
             if half_period > 8191:
                 raise ValueError(f"bar {bar}: {pitch} exceeds the 13-bit half-period range")
             letter = "ABCDEFG".index(pitch[0]) + 1
-        word = (letter << 29) | (half_period << 16) | duration_ms
+        word = (letter << 29) | (half_period << 16) | duration_units
         data.extend(word.to_bytes(4, "big"))
-        previous_ms = end_ms
+        previous_units = end_units
     data.extend(END)
     if len(data) > SLOT_BYTES:
         raise ValueError(f"song exceeds the {SLOT_BYTES // 4 - 1} events available in one slot")

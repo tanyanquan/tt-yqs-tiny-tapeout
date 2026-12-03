@@ -27,7 +27,7 @@ def generate_rom():
         event_rows.append(
             f"            6'd{index}: {{tone_id, duration_id}} = "
             f"{{{tone_bits}'d{tones.index(tone)}, {duration_bits}'d{durations.index(duration)}}};"
-            f"  // Bar {bar}: {pitch}, {duration} ms")
+            f"  // Bar {bar}: {pitch}, {duration} units")
     tone_rows = [
         f"            {tone_bits}'d{i}: record[31:16] = {{3'd{tone >> 13}, 13'd{tone & 0x1fff}}};"
         for i, tone in enumerate(tones) if tone
@@ -55,7 +55,7 @@ def generate_rom():
         "    end",
         "",
         "    always @* begin",
-        "        // Each tone specifies a display letter and a half-period in microseconds.",
+        "        // Each tone specifies a display letter and a half-period in clocks (1 MHz for melodies).",
         "        case (tone_id)",
         *tone_rows,
         "            default: record[31:16] = 16'd0;",

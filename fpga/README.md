@@ -2,6 +2,8 @@
 
 The Arty bitstream includes the original eight bars of *Le Poisson Steve* in slot 0. Plug the MuseLab speaker into **JA**, select slot 0, and cue the song with **JD empty**. Choose either the **100T onboard flash** build below for 48 songs with JD free or the **JD Pmod** build for 63 songs. Both song sources use the same player as the ASIC, running from a 1 MHz enable on the Arty's 100 MHz oscillator.
 
+These builds play scores at 1 MHz. Rebuild the bitstream and repack any external scores together for the 160/80-clock timing. The separate 16 MHz PWM listening experiment used a different clock enable and flash emulator. The stock wrappers here do not supply that clock.
+
 ## Arty A7-100T onboard flash
 
 Connect the [three MuseLab Pmods](#connect-the-pmods) with power off. Leave JD empty. For a first test over USB-JTAG, use the [100T MuseLab JD build](#build-and-cue-a-song-with-the-jd-profile) and select slot 0. The FPGA forgets a JTAG-loaded design when power is removed.

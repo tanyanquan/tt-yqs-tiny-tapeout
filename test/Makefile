@@ -44,3 +44,11 @@ COCOTB_TEST_MODULES = test
 
 # include cocotb's make rules to take care of the simulator setup
 include $(shell cocotb-config --makefiles)/Makefile.sim
+
+# Run the offline format checks alongside the template's default RTL test.
+ifneq ($(GATES),yes)
+.PHONY: check-encoders
+sim: check-encoders
+check-encoders:
+	python3 -m unittest discover -s ../score
+endif

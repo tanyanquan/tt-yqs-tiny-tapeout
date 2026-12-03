@@ -63,7 +63,7 @@ module test_arty_onboard;
         @(negedge audio);
         if ($time - note_start != 1517000) $fatal(1, "Wrong E4 half period");
         @(posedge cs_n);
-        if ($time - note_start != 6000000) $fatal(1, "Wrong note duration");
+        if ($time - note_start != 6400000) $fatal(1, "Wrong note duration");
         $display("PASS: onboard CCLK handoff, Steve, reserved cue, slot 16 SPI read and audio");
         $finish;
     end

@@ -1,5 +1,5 @@
 `timescale 1ns/1ps
-// Answer one real 03h transaction at the expected address with E4 for 6 ms
+// Answer one real 03h transaction with E4 for 40 units (6.4 ms or 3.2 ms)
 // followed by a terminator. Drive the flash's MISO pin only while selected.
 module test_flash #(parameter [5:0] SONG = 0) (
     input wire cs_n, sclk, mosi, output wire miso
@@ -11,7 +11,7 @@ module test_flash #(parameter [5:0] SONG = 0) (
     assign miso = cs_n ? 1'bz : do_bit;
     always @(negedge cs_n) begin
         count = 0;
-        data = {3'd5, 13'd1517, 16'd6, 32'd0};
+        data = {3'd5, 13'd1517, 16'd40, 32'd0};
         do_bit = 0;
     end
     always @(posedge sclk) begin
@@ -108,7 +108,7 @@ module check_arty_profile #(parameter PROFILE = 0) (
         if (jc !== (MUSELAB ? 8'h68 : 8'h79))
             $fatal(1, "%m wrong D7 polarity or header pin");
         @(posedge jd[0]);
-        if ($time-note_start != (FAST ? 3000000 : 6000000))
+        if ($time-note_start != (FAST ? 3200000 : 6400000))
             $fatal(1, "%m wrong song duration");
         #200000;
         if (audio !== 0 || jd !== 8'b11110z01 || jc !== (MUSELAB ? 8'hff : 0))

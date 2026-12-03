@@ -1,6 +1,8 @@
 # Le Poisson Steve with an optional flash song library
 
-The chip plays the original eight bars of *Le Poisson Steve* from an on-chip ROM. Select song 0, leave the QSPI header empty and cue playback. Steve opens on E4 and plays for 16 seconds, or 8 seconds at double speed. The optional Tiny Tapeout QSPI Pmod adds 63 user-programmable songs. Both sources share the note-letter display and square-wave audio output.
+The chip plays the original eight bars of *Le Poisson Steve* from an on-chip ROM. Select song 0, leave the QSPI header empty and cue playback. Steve opens on E4 and plays for 16 seconds, or 8 seconds at double speed. The optional Tiny Tapeout QSPI Pmod adds 63 starting addresses for scores or recorded audio. Both use the same one-bit output.
+
+**Choose the clock before reset.** This branch targets 16 MHz for timing closure. Run melodies at 1 MHz to keep their written pitch and tempo. Repack old flash scores for this revision because the duration unit changed from 1 ms to 160 µs at normal speed.
 
 To hear the chip simulation, open `eight-bars.wav` in the **test-results** artifact of the **test** workflow. The WAV captures the dedicated audio output at normal speed. [Regenerate the WAV locally](test/README.md)
 
@@ -40,13 +42,25 @@ Specify files in slot order. The leading `-` skips the reserved slot 0. This exa
 python3 score/pack.py --bpm 100 -o build/my-library.bin - score/harbor_lights.txt score/bubble_trail.txt
 ```
 
-Older flash images still play with the display letters they were built with. If a song shows `C` where you wrote `Db4`, repack its original text score at the original tempo and reflash that slot. This command packs a score saved as `my-song.txt` for slot 5 at 120 BPM.
+Repack the original text at its original tempo when updating a slot. This command packs a score saved as `my-song.txt` for slot 5 at 120 BPM.
 
 ```sh
 python3 score/pack.py --slot 5 --bpm 120 -o build/slot5.bin my-song.txt
 ```
 
 Program and verify `build/slot5.bin` at the decimal offset printed by the packer (1310720 for slot 5). Slots 1â€“63 keep their original addresses. Slot 0 plays Steve from the chip. [Pinout and binary format](docs/info.md) Â· [Simulation](test/README.md)
+
+## Play recorded audio at 16 MHz
+
+Use an integer PCM WAV (8, 16, 24 or 32 bits). The encoder mixes the channels to mono, peak-normalizes, interpolates between samples and carries rounding error into the next pulse. The listening test used 32 kHz mono source audio. The output rate is the number of PWM pulses per second.
+
+```sh
+python3 score/encode_pwm.py clip.wav --slot 1 -o build/clip.bin
+```
+
+Program and verify this compact file at **262144** (0x040000) on the external flash. Check the printed slot range first. A 20-second clip occupies slots 1–62, replacing the demo tunes there. It takes 16,000,004 bytes including the end marker. Only select the first slot to play the entire clip. The encoder rejects overflow.
+
+Set the project clock to **16 MHz**, reset with start low, select slot 1 and raise start with `ui[1]` **high** for 200 kHz PWM. For 100 kHz, encode with `--normal` and play with `ui[1]` **low**. A 20-second clip then takes 8,000,004 bytes. Match the switch to the file so the pulse widths and playback rate are correct. The digit shows A throughout a clip. The repository contains no audio recording.
 
 ## Silicon art
 

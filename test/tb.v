@@ -15,7 +15,12 @@ module tb ();
 
   // Wire up the inputs and outputs:
   reg clk = 1'b0;
-  always #500 clk = ~clk;  // 1 MHz
+  reg pwm_clock = 1'b0;
+  always begin
+    if (pwm_clock) #31.25;  // 16 MHz for short PWM streams
+    else #500;              // 1 MHz for melody scores
+    clk = ~clk;
+  end
   reg rst_n;
   reg ena;
   reg [7:0] ui_in;
@@ -24,6 +29,7 @@ module tb ();
   // Observe just the audio bit even when the seven display pins also change.
   wire audio_pin = uo_out[7];
   wire [7:0] uio_out;
+  wire flash_cs_n = uio_out[0];
   wire [1:0] flash_control = {uio_out[0], uio_out[3]};
   wire [7:0] uio_oe;
 `ifdef GL_TEST
