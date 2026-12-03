@@ -6,18 +6,18 @@ Set the project clock to **1 MHz for scores** and **16 MHz for recorded audio**.
 
 The optional 16 MiB QSPI Pmod uses single-lane mode-0 SPI (03h, 24-bit address). SCK runs at half the project clock, 500 kHz for scores or 8 MHz for clips. The player fetches the next 32 bits in 64 clocks, within even the shortest 80-clock record. SCK pauses low between fetches. Both PSRAMs stay deselected.
 
-Slot N starts at N × 262144 bytes for N from 1 to 63. The first 256 KiB are reserved. The score packer limits a song to one slot. PWM clips can continue across slot boundaries in the same read until the final stop word. Reserve every slot the encoder reports. Repack old songs because this revision changes the duration unit.
+Slot N starts at N Ã— 262144 bytes for N from 1 to 63. The first 256 KiB are reserved. The score packer limits a song to one slot. PWM clips can continue across slot boundaries in the same read until the final stop word. Reserve every slot the encoder reports. Repack old songs because this revision changes the duration unit.
 
 | Bits in the big-endian 32-bit record | Meaning |
 | --- | --- |
-| 31–29 | 0 for rest or 1–7 for A–G. PWM uses A. |
-| 28–16 | Half-period in project clocks, 1–8191 for sound or 0 for rest. |
-| 15–0 | 1–65,534 units. Each unit lasts 160 clocks with `ui_in[1]` low or 80 with it high. |
+| 31â€“29 | 0 for rest or 1â€“7 for Aâ€“G. PWM uses A. |
+| 28â€“16 | Half-period in project clocks, 1â€“8191 for sound or 0 for rest. |
+| 15â€“0 | 1â€“65,534 units. Each unit lasts 160 clocks with `ui_in[1]` low or 80 with it high. |
 
 Zero or 65,535 units end playback, as does a nonzero letter with zero half-period. Erased flash therefore stops the player.
 
 - At 1 MHz the opening E4 is `A5 ED 0C 35`. It toggles every 1,517 clocks for 3,125 units, lasting 500 ms or 250 ms at double speed. The score packer rounds cumulative event boundaries to avoid drift. Tied D4 plays continuously across bars 4 and 5. Written flats and sharps retain their letters, so Db4 and C#4 sound alike and display d and C.
-- At 16 MHz with fast timing, `20 3C 00 01` lasts 80 clocks, high for 60 and low for 20. This 75% duty cycle is the encoder's silence level. Widths of 40–80 clocks give one pulse per 5 µs frame (200 kHz). With normal timing use a separately encoded 100 kHz clip with widths of 80–160 clocks. Idle drives the pin low.
+- At 16 MHz with fast timing, `20 3C 00 01` lasts 80 clocks, high for 60 and low for 20. This 75% duty cycle is the encoder's silence level. Widths of 40â€“80 clocks give one pulse per 5 Âµs frame (200 kHz). With normal timing use a separately encoded 100 kHz clip with widths of 80â€“160 clocks. Idle drives the pin low.
 
 ## How to test
 
