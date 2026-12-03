@@ -35,6 +35,7 @@ module test_arty_onboard;
         if (!expect_read || dut.startup.cycles != 3 || dq[3:2] !== 2'b11)
             $fatal(1, "Unexpected flash selection or incomplete CCLK handoff");
 
+    e4_monitor monitor(audio);
     time note_start;
     initial begin
         #10100000;
@@ -60,8 +61,8 @@ module test_arty_onboard;
         @(negedge cs_n);
         @(posedge audio);
         note_start = $time;
-        @(negedge audio);
-        if ($time - note_start != 1517000) $fatal(1, "Wrong E4 half period");
+        #1;
+        monitor.check_first_half();
         @(posedge cs_n);
         if ($time - note_start != 6000000) $fatal(1, "Wrong note duration");
         $display("PASS: onboard CCLK handoff, Steve, reserved cue, slot 16 SPI read and audio");

@@ -21,7 +21,7 @@ FLASH_CS = 0x01
 MOSI = 0x02
 MISO = 0x04
 SCK = 0x08
-NS_PER_SECOND = 1_000_000_000
+PDM_FILE = STEVE_WAV.with_suffix(".pdm")
 SAMPLE_RATE = 48_000
 
 
@@ -117,12 +117,26 @@ def store(memory, slot, data):
     memory.update((slot * SLOT_SIZE + i, byte) for i, byte in enumerate(data))
 
 
+def triangle_cycle(half):
+    """Predict pulses from the integral of the ramp, independently of RTL."""
+    # At sample zero the output is at its peak. Over each following group
+    # of H clocks the ramp contributes H-1, H-2, ..., 0 to the integral.
+    cycle = bytearray(b"1")
+    previous = 0
+    for sample in range(1, 2 * half):
+        leg, offset = divmod(sample, half)
+        integral = leg * half * (half - 1) // 2 + offset * (2 * half - offset - 1) // 2
+        total = integral // half
+        rising = sample > half
+        cycle.append(ord("0") + ((total - previous) ^ rising))
+        previous = total
+    return bytes(cycle)
+
+
 async def check_pitch(dut, half_period_us):
-    await with_timeout(RisingEdge(dut.audio_pin), 20, "ms")
-    rising = get_sim_time(unit="ns")
-    await with_timeout(FallingEdge(dut.audio_pin), 10, "ms")
-    measured = get_sim_time(unit="ns") - rising
-    assert abs(measured - half_period_us * 1000) < 200, (half_period_us, measured)
+    for index, bit in enumerate(triangle_cycle(half_period_us)):
+        await FallingEdge(dut.clk)
+        assert int(dut.audio_pin.value) == bit - ord("0"), (half_period_us, index)
 
 
 @cocotb.test()
@@ -159,6 +173,24 @@ async def exact_boundaries_and_recue(dut):
         await Timer(300, unit="us")
         assert_quiet(dut)
         assert flash.addresses == [63 * SLOT_SIZE] * (1 + fast)
+
+
+@cocotb.test()
+async def triangle_period_limits(dut):
+    # Exercise both ends of the 13-bit range, including a carry out of bit 12.
+    memory = {}
+    limits = [(1, 1), (2, 8191)]
+    for slot, half in limits:
+        store(memory, slot, event("A", half, 20) + bytes(4))
+    dut.uio_in.value = MISO
+    flash = SerialNor(dut, memory)
+    await reset(dut)
+    cocotb.start_soon(flash.run())
+    for slot, half in limits:
+        await start(dut, slot)
+        await audio_rise(dut)
+        await check_pitch(dut, half)
+        await reset(dut)
 
 
 @cocotb.test()
@@ -207,27 +239,20 @@ async def forbid_flash_access(dut):
     raise AssertionError(f"Flash CS/SCK changed during built-in playback: {dut.flash_control.value}")
 
 
-async def record_audio(dut, edges):
-    """Record the actual chip pin; no clock-rate or PCM-rate polling."""
-    edges.append((int(get_sim_time(unit="ns")), int(dut.audio_pin.value)))
-    while True:
-        await ValueChange(dut.audio_pin)
-        edges.append((int(get_sim_time(unit="ns")), int(dut.audio_pin.value)))
-
-
-def write_pin_wav(edges, onset_ns, duration_ns):
-    """Resample the measured pin by holding each level until the next edge."""
-    frame_count = duration_ns * SAMPLE_RATE // NS_PER_SECOND
+def write_pin_wav(samples):
+    """Average the measured 1 MHz pin into 48 kHz frames, then smooth ripple."""
     pcm = bytearray()
-    level = 0
-    for time_ns, new_level in edges:
-        # An edge first affects the sample at or after its timestamp.
-        first_sample = ((time_ns - onset_ns) * SAMPLE_RATE + NS_PER_SECOND - 1) // NS_PER_SECOND
-        boundary = min(frame_count, max(0, first_sample))
-        pcm.extend(bytes([128 + 64 * level]) * (boundary - len(pcm)))
-        level = new_level
-    pcm.extend(bytes([128 + 64 * level]) * (frame_count - len(pcm)))
-    STEVE_WAV.parent.mkdir(parents=True, exist_ok=True)
+    start = 0
+    for frame in range(1, len(samples) * SAMPLE_RATE // 1_000_000 + 1):
+        end = frame * 1_000_000 // SAMPLE_RATE
+        ones = samples.count(b"1", start, end)
+        pcm.append(128 + round(64 * ones / (end - start)))
+        start = end
+    # A short symmetric filter attenuates high-frequency quantization noise.
+    padded = bytes([128, 128]) + pcm + bytes([128, 128])
+    for i in range(len(pcm)):
+        a, b, c, d, e = padded[i:i+5]
+        pcm[i] = (a + 4*b + 6*c + 4*d + e + 8) // 16
     with wave.open(str(STEVE_WAV), "wb") as stream:
         stream.setparams((1, 1, SAMPLE_RATE, 0, "NONE", "not compressed"))
         stream.writeframes(pcm)
@@ -241,12 +266,13 @@ def written_midi(pitch):
 async def check_builtin_song(dut, fast):
     assert str(dut.flash_control.value) == "10", "Flash must start deselected with SCK low"
     bus_guard = cocotb.start_soon(forbid_flash_access(dut))
-    edges = []
-    recorder = cocotb.start_soon(record_audio(dut, edges))
+    PDM_FILE.parent.mkdir(parents=True, exist_ok=True)
     cue_ns = await start(dut, 0, fast)
     # The ROM presents event 0 on the clock after the cue, even if it is a rest.
     onset = cue_ns + 1_000
     await FallingEdge(dut.clk)
+    await Timer(100, unit="ns")
+    dut.capture.value = 1
     # After the cue an unrelated switch setting must not change source or speed.
     dut.ui_in.value = (63 << 2) | (int(not fast) << 1) | 1
 
@@ -256,51 +282,47 @@ async def check_builtin_song(dut, fast):
     for token in (SCORE_DIR / "lead.txt").read_text().split():
         pitch, ticks = token.split(":")
         if pitch.startswith("~"):
-            previous, previous_ticks, ties = expected.pop()
+            previous, previous_ticks = expected.pop()
             assert written_midi(previous) == written_midi(pitch[1:])
-            expected.append((previous, previous_ticks + int(ticks), ties + [previous_ticks]))
+            expected.append((previous, previous_ticks + int(ticks)))
         else:
-            expected.append((pitch, int(ticks), []))
+            expected.append((pitch, int(ticks)))
 
     elapsed_ns = 0
     tick_ns = 62_500_000 if fast else 125_000_000
-    for pitch, ticks, ties in expected:
+    for pitch, ticks in expected:
         begin = onset + elapsed_ns
         await at_ns(begin + 500)
         pins = int(dut.uo_out.value)
         duration_ns = ticks * tick_ns
         assert pins & 0x7F == SEGMENTS[pitch[0]], pitch
-        if pitch == "R":
-            assert pins == 0
-            rest_edge_count = len(edges)
-            final_audio = 0
-        else:
-            midi = written_midi(pitch)
-            half_ns = 1000 * round(500_000 / (440 * 2 ** ((midi - 69) / 12)))
-            assert pins & 0x80, f"{pitch} should start high"
-            await with_timeout(FallingEdge(dut.audio_pin), 10, "ms")
-            assert abs(int(get_sim_time(unit="ns")) - begin - half_ns) < 200, pitch
-            for tied_at in ties:
-                # A written tie must preserve oscillator phase across the bar.
-                after_join = tied_at * tick_ns + 500
-                await at_ns(begin + after_join)
-                next_fall = (2 * ((after_join + half_ns) // (2 * half_ns)) + 1) * half_ns
-                await with_timeout(FallingEdge(dut.audio_pin), 20, "ms")
-                assert abs(int(get_sim_time(unit="ns")) - begin - next_fall) < 200, pitch
-            final_audio = 1 - ((duration_ns - 500) // half_ns) % 2
         elapsed_ns += duration_ns
         await at_ns(onset + elapsed_ns - 500)
-        assert int(dut.uo_out.value) == (final_audio << 7) | SEGMENTS[pitch[0]], pitch
-        if pitch == "R":
-            assert len(edges) == rest_edge_count, "Audio toggled during a rest"
+        assert int(dut.uo_out.value) & 0x7F == SEGMENTS[pitch[0]], pitch
+    await Timer(100, unit="ns")
+    dut.capture.value = 0
     assert elapsed_ns == (8 if fast else 16) * 1_000_000_000
     await at_ns(onset + elapsed_ns + 500)
     assert_quiet(dut)
-    recorder.cancel()
     bus_guard.cancel()
+    samples = PDM_FILE.read_bytes()
+    PDM_FILE.unlink()
+    assert len(samples) == elapsed_ns // 1000
+    offset = 0
+    for pitch, ticks in expected:
+        length = ticks * tick_ns // 1000
+        if pitch == "R":
+            cycle = b"0"
+        else:
+            midi = written_midi(pitch)
+            half = round(500_000 / (440 * 2 ** ((midi - 69) / 12)))
+            cycle = triangle_cycle(half)
+        repeats, tail = divmod(length, len(cycle))
+        assert samples[offset:offset+length] == cycle * repeats + cycle[:tail], (pitch, offset)
+        offset += length
     if not fast:
-        write_pin_wav(edges, onset, elapsed_ns)
-        dut._log.info("Wrote %s from %d transitions on uo_out[7]", STEVE_WAV, len(edges) - 1)
+        write_pin_wav(samples)
+        dut._log.info("Wrote %s from %d samples on uo_out[7]", STEVE_WAV, len(samples))
 
 
 @cocotb.test()

@@ -13,7 +13,7 @@ python -m cocotb_tools.check_results results.xml
 
 The tests exercise the chip through its Tiny Tapeout pins. Slot 0 plays all eight bars from the on-chip ROM with MISO floating at normal speed. It plays again at double speed with a different score deliberately stored at flash address zero. Both runs measure every sounding pitch, check letters and rests against `score/lead.txt`, verify the sustained D4 that crosses a bar line, and watch for any change on flash CS or SCK. The phrase lasts 16 seconds at normal speed and 8 seconds at double speed.
 
-The commands above also generate `test/output/eight-bars.wav` (path relative to the repo root). The test timestamps transitions on `uo_out[7]` and resamples them at 48 kHz as 8-bit mono PCM. A low pin maps to digital silence (128) and a high pin to 192. The file starts when the player loads the first event, one 1 MHz clock after accepting the synchronized cue. This preserves any written opening rest. Steve starts immediately on E4.
+The commands above also generate `test/output/eight-bars.wav` (path relative to the repo root). The testbench samples `uo_out[7]` every microsecond on falling clock edges. The test checks every pulse against the integral of a triangle ramp, including the uninterrupted D4 tie. For listening, it averages each 48 kHz frame and smooths the 8-bit mono PCM with a five-tap filter. This digital preview approximates the Pmod’s filtering. The file starts when the player loads the first event, one 1 MHz clock after accepting the synchronized cue. This preserves any written opening rest. Steve starts immediately on E4.
 
 To regenerate just the normal-speed WAV after setup, run these commands from `test/`.
 

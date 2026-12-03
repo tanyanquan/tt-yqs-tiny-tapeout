@@ -32,6 +32,23 @@ module test_flash #(parameter [5:0] SONG = 0) (
     end
 endmodule
 
+// Sample JA7 one nanosecond after each 1 MHz tick. The integrated falling
+// ramp must have emitted floor(n * (3034 - n - 1) / 3034) pulses by tick n.
+module e4_monitor(input wire audio);
+    task check_first_half;
+        integer n, pulses;
+        begin
+            pulses = 0;
+            for (n = 1; n <= 1517; n = n + 1) begin
+                #1000;
+                pulses = pulses + audio;
+                if (pulses !== n * (3033 - n) / 3034)
+                    $fatal(1, "%m wrong triangle pulse count at E4 tick %d", n);
+            end
+        end
+    endtask
+endmodule
+
 module check_arty_profile #(parameter PROFILE = 0) (
     input wire clk, output reg done = 0
 );
@@ -60,6 +77,7 @@ module check_arty_profile #(parameter PROFILE = 0) (
             $fatal(1, "%m built-in song accessed the empty JD header");
     end
 
+    e4_monitor monitor(audio);
     time note_start;
     initial begin
         #103;
@@ -74,10 +92,7 @@ module check_arty_profile #(parameter PROFILE = 0) (
         #1;
         if (jc !== (MUSELAB ? 8'h60 : 8'hf9) || jd !== 8'b11110z01)
             $fatal(1, "%m expected Steve's opening E4 with JD unplugged");
-        @(negedge audio);
-        if ($time-note_start != 1517000)
-            $fatal(1, "%m wrong built-in E4 pitch on JA7");
-        #1;
+        monitor.check_first_half();
         if (jc !== (MUSELAB ? 8'h68 : 8'h79))
             $fatal(1, "%m wrong built-in E4 display on JC");
         btn = 4'b0010;
@@ -102,9 +117,7 @@ module check_arty_profile #(parameter PROFILE = 0) (
         #1;
         if (jc !== (MUSELAB ? 8'h60 : 8'hf9))
             $fatal(1, "%m opening E4 not indicated on JC physical pins");
-        @(negedge audio);
-        if ($time-note_start != 1517000) $fatal(1, "%m wrong pitch on JA7");
-        #1;
+        monitor.check_first_half();
         if (jc !== (MUSELAB ? 8'h68 : 8'h79))
             $fatal(1, "%m wrong D7 polarity or header pin");
         @(posedge jd[0]);

@@ -41,6 +41,16 @@ module flash_player (
     reg [9:0] us_left;
     reg [12:0] half_period, half_left;
     reg [2:0] letter;
+
+    // A descending ramp gives pulse density ramp / half_period. Accumulate
+    // the remainder so fractional pulses carry into the next sample. The sum
+    // is below twice the period, so one subtraction suffices for every pitch.
+    reg rising;
+    reg [12:0] residue;
+    wire [12:0] ramp = half_left - 13'd1;
+    wire [13:0] sum = {1'b0, residue} + {1'b0, ramp};
+    wire [14:0] difference = {1'b0, sum} - {2'b0, half_period};
+    wire pulse = !difference[14];
     wire event_ends = (us_left == 0) && (ms_left == 16'd1);
     wire take_record = (state == READY) && (!active_event || event_ends);
     wire cue = (state == IDLE) && start && !previous_start;
@@ -102,6 +112,8 @@ module flash_player (
             active_event <= 1'b0;
             letter <= 0;
             audio <= 1'b0;
+            rising <= 1'b0;
+            residue <= 13'd0;
             ms_left <= 16'd0;
             us_left <= 10'd0;
             half_period <= 13'd0;
@@ -110,6 +122,9 @@ module flash_player (
             if (take_record) begin
                 active_event <= !stop_record;
                 letter <= stop_record ? 3'd0 : next_letter;
+                // Begin at the peak. Tied notes are a single record.
+                rising <= 1'b0;
+                residue <= 13'd0;
                 audio <= !stop_record && (next_letter != 0);
                 half_period <= next_period;
                 half_left <= next_period;
@@ -123,11 +138,14 @@ module flash_player (
                     us_left <= us_left - 1'b1;
                 end
                 if (letter != 0) begin
+                    // Complement alternate half-cycles to climb back up.
+                    audio <= pulse ^ rising;
+                    residue <= pulse ? difference[12:0] : sum[12:0];
                     if (half_left == 13'd1) begin
                         half_left <= half_period;
-                        audio <= !audio;
+                        rising <= !rising;
                     end else begin
-                        half_left <= half_left - 1'b1;
+                        half_left <= ramp;
                     end
                 end
             end

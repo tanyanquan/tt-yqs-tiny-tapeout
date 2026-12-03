@@ -23,6 +23,19 @@ module tb ();
   wire [7:0] uo_out;
   // Observe just the audio bit even when the seven display pins also change.
   wire audio_pin = uo_out[7];
+  // Capture one settled pin sample per microsecond in Verilog. Streaming
+  // here avoids millions of Python callbacks and a large list of PDM edges.
+  reg capture = 0;
+  integer stream;
+  always @(posedge capture) begin
+    stream = $fopen("output/eight-bars.pdm", "wb");
+    if (!stream) $fatal(1, "Cannot open audio capture");
+  end
+  always @(negedge clk)
+    if (capture) $fwrite(stream, "%b", audio_pin);
+  always @(negedge capture)
+    if (stream) $fclose(stream);
+
   wire [7:0] uio_out;
   wire [1:0] flash_control = {uio_out[0], uio_out[3]};
   wire [7:0] uio_oe;

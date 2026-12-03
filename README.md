@@ -1,8 +1,8 @@
-# Le Poisson Steve with an optional flash song library
+# Le Poisson Steve — triangle voice experiment
 
-The chip plays the original eight bars of *Le Poisson Steve* from an on-chip ROM. Select song 0, leave the QSPI header empty and cue playback. Steve opens on E4 and plays for 16 seconds, or 8 seconds at double speed. The optional Tiny Tapeout QSPI Pmod adds 63 user-programmable songs. Both sources share the note-letter display and square-wave audio output.
+The chip plays the original eight bars of *Le Poisson Steve* from an on-chip ROM. Select song 0, leave the QSPI header empty and cue playback. Steve opens on E4 and plays for 16 seconds, or 8 seconds at double speed. The optional Tiny Tapeout QSPI Pmod adds 63 user-programmable songs. Both sources share the note-letter display and one-bit pulse-density modulated (PDM) triangle output.
 
-To hear the chip simulation, open `eight-bars.wav` in the **test-results** artifact of the **test** workflow. The WAV captures the dedicated audio output at normal speed. [Regenerate the WAV locally](test/README.md)
+To hear the chip simulation, open `eight-bars.wav` in the **test-results** artifact of the **test** workflow. The WAV averages the simulated 1 MHz pin stream and filters it for playback. To compare with the original square wave, load the [Arty triangle bitstream](fpga/README.md) over JTAG and power-cycle to restore your existing flash build. [Regenerate the WAV locally](test/README.md)
 
 ## Try the three-song library
 

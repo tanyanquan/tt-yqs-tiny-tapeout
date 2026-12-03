@@ -2,6 +2,10 @@
 
 The Arty bitstream includes the original eight bars of *Le Poisson Steve* in slot 0. Plug the MuseLab speaker into **JA**, select slot 0, and cue the song with **JD empty**. Choose either the **100T onboard flash** build below for 48 songs with JD free or the **JD Pmod** build for 63 songs. Both song sources use the same player as the ASIC, running from a 1 MHz enable on the Arty's 100 MHz oscillator.
 
+## Audition the triangle voice over JTAG
+
+With the square-wave build and songs already in onboard flash, run the 100T onboard build below. In Hardware Manager, choose **Program Device** and load `build/arty-flash-100T-muselab-onboard/arty-100T.bit` over JTAG. The temporary build reads the existing songs at slots 16 and 17. Start at low volume and compare the same melody and speed. Power-cycle with JP1 fitted to restore the flash build. The 1 MHz audio pin carries a pulse-density stream, so measure pitch after filtering.
+
 ## Arty A7-100T onboard flash
 
 Connect the [three MuseLab Pmods](#connect-the-pmods) with power off. Leave JD empty. For a first test over USB-JTAG, use the [100T MuseLab JD build](#build-and-cue-a-song-with-the-jd-profile) and select slot 0. The FPGA forgets a JTAG-loaded design when power is removed.
@@ -91,7 +95,7 @@ Slot and speed are latched when the cue is accepted. BTN1 aborts playback in all
 
 ## Run the pin tests
 
-On the Arty A7-100T with S25FL128SAG flash, both MuseLab builds met 100 MHz timing in Vivado 2025.2. A temporary JTAG test supplied switch patterns internally and recorded the audio, LED and chip-select signals over USB serial. The three songs matched the durations in the table at both speeds. For the physical Pmod check, use the standard MuseLab bitstream and confirm the speaker, switches and LEDs using the procedure above.
+For the original square-wave design on the Arty A7-100T with S25FL128SAG flash, both MuseLab builds met 100 MHz timing in Vivado 2025.2. A temporary JTAG test supplied switch patterns internally and recorded the audio, LED and chip-select signals over USB serial. The three songs matched the durations in the table at both speeds. For the physical Pmod check, use the standard MuseLab bitstream and confirm the speaker, switches and LEDs using the procedure above.
 
 ```sh
 mkdir -p build
