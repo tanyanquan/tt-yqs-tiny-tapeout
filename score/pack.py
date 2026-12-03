@@ -8,7 +8,7 @@ sixteenth note. Prefix a pitch with '~' to continue it across a bar line.
 import argparse
 from pathlib import Path
 
-from generate import half_reload, read_events
+from score_parser import half_reload, read_events
 
 
 SLOT_COUNT = 64
