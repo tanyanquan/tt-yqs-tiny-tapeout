@@ -1,17 +1,43 @@
 `timescale 1ns/1ps
+// Icarus model for this board's 100 MHz -> 80 MHz clock configuration.
+// Vivado builds use the actual 7-series primitives.
+`ifdef __ICARUS__
+module MMCME2_BASE #(
+    parameter real CLKIN1_PERIOD = 0, CLKFBOUT_MULT_F = 0, CLKOUT0_DIVIDE_F = 0,
+    parameter integer DIVCLK_DIVIDE = 0
+) (
+    input wire CLKIN1, CLKFBIN, RST, PWRDWN,
+    output wire CLKFBOUT, output reg CLKOUT0 = 0, LOCKED = 0
+);
+    assign CLKFBOUT = CLKIN1;
+    always #(CLKIN1_PERIOD * DIVCLK_DIVIDE * CLKOUT0_DIVIDE_F / (2 * CLKFBOUT_MULT_F))
+        CLKOUT0 = ~CLKOUT0;
+    initial begin
+        repeat (12) @(posedge CLKIN1);
+        LOCKED = 1;
+    end
+endmodule
+
+module BUFG(input wire I, output wire O);
+    assign O = I;
+endmodule
+`endif
+
 // Answer one real 03h transaction with E4 for 40 units (6.4 ms or 3.2 ms)
 // followed by a terminator. Drive the flash's MISO pin only while selected.
-module test_flash #(parameter [5:0] SONG = 0) (
+module test_flash #(parameter [5:0] SONG = 0, parameter PWM_WIDTH = 0) (
     input wire cs_n, sclk, mosi, output wire miso
 );
     reg [31:0] command;
-    reg [63:0] data;
+    reg [95:0] data;
     reg [7:0] count;
     reg do_bit;
     assign miso = cs_n ? 1'bz : do_bit;
     always @(negedge cs_n) begin
         count = 0;
-        data = {3'd5, 13'd1517, 16'd40, 32'd0};
+        data = {3'd5, 13'd1517, 16'd40, 64'd0};
+        if (PWM_WIDTH != 0)
+            data[63:32] = {3'd1, PWM_WIDTH[12:0], 16'd1};
         do_bit = 0;
     end
     always @(posedge sclk) begin
@@ -26,8 +52,8 @@ module test_flash #(parameter [5:0] SONG = 0) (
     end
     always @(negedge sclk) begin
         if (!cs_n && count >= 32) begin
-            do_bit = data[63];
-            data = {data[62:0], 1'b1};
+            do_bit = data[95];
+            data = {data[94:0], 1'b1};
         end
     end
 endmodule
@@ -52,7 +78,7 @@ module check_arty_profile #(parameter PROFILE = 0) (
         .ja7_audio(audio), .jc(jc), .jd(jd)
     );
     reg flash_connected = 0, watch_empty_jd = 0;
-    test_flash #(.SONG(SONG)) flash (
+    test_flash #(.SONG(SONG), .PWM_WIDTH(FAST ? 60 : 120)) flash (
         .cs_n(!flash_connected || jd[0]), .sclk(jd[3]), .mosi(jd[1]), .miso(jd[2])
     );
     always @(jd) begin
@@ -107,9 +133,18 @@ module check_arty_profile #(parameter PROFILE = 0) (
         #1;
         if (jc !== (MUSELAB ? 8'h68 : 8'h79))
             $fatal(1, "%m wrong D7 polarity or header pin");
-        @(posedge jd[0]);
+        // The same transaction switches from E4 to one PWM frame. The LED
+        // letter changes at the boundary, even when JA7 was already high.
+        wait (jc === (MUSELAB ? 8'h80 : 8'hf7));
         if ($time-note_start != (FAST ? 3200000 : 6400000))
             $fatal(1, "%m wrong song duration");
+        note_start = $time;
+        @(negedge audio);
+        if ($time-note_start != (FAST ? 3750 : 7500))
+            $fatal(1, "%m wrong PWM high time");
+        @(posedge jd[0]);
+        if ($time-note_start != (FAST ? 5000 : 10000))
+            $fatal(1, "%m wrong PWM frame length");
         #200000;
         if (audio !== 0 || jd !== 8'b11110z01 || jc !== (MUSELAB ? 8'hff : 0))
             $fatal(1, "%m held start should leave song idle");

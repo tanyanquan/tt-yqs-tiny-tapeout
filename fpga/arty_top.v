@@ -16,43 +16,56 @@ module arty_top #(
     inout  wire [7:0] jd
 `endif
 );
-    // BTN1 starts asserted at configuration until two oscillator edges pass.
+    // One 80 MHz fabric domain from the 100 MHz oscillator. The 800 MHz
+    // MMCM VCO and divide-by-five enable give evenly spaced 62.5 ns ticks.
+    wire clk80, clk_raw, feedback, feedback_buf, locked;
+    MMCME2_BASE #(
+        .CLKIN1_PERIOD(10.0), .DIVCLK_DIVIDE(1),
+        .CLKFBOUT_MULT_F(8.0), .CLKOUT0_DIVIDE_F(10.0)
+    ) mmcm (
+        .CLKIN1(clk100), .CLKFBIN(feedback_buf), .CLKFBOUT(feedback),
+        .CLKOUT0(clk_raw), .LOCKED(locked), .RST(1'b0), .PWRDWN(1'b0)
+    );
+    BUFG fb_buf (.I(feedback), .O(feedback_buf));
+    BUFG fabric_buf (.I(clk_raw), .O(clk80));
+
+    // Start in reset and synchronize its release after MMCM lock.
     (* ASYNC_REG = "TRUE" *) reg [3:0] btn_meta = 4'b0010, btn_sync = 4'b0010;
     (* ASYNC_REG = "TRUE" *) reg [3:0] sw_meta = 4'b0000, sw_sync = 4'b0000;
     (* ASYNC_REG = "TRUE" *) reg [7:0] dip_meta = 0, dip_sync = 0;
     // MuseLab S1-S4 occupy JB7-JB10 and S5-S8 occupy JB1-JB4.
     wire [7:0] dip_inputs = MUSELAB_PMODS ? {jb[3:0], jb[7:4]} : jb;
-    always @(posedge clk100) begin
+    always @(posedge clk80) begin
         dip_meta <= dip_inputs;
         dip_sync <= dip_meta;
-        btn_meta <= btn;
+        btn_meta <= {btn[3:2], btn[1] | !locked, btn[0]};
         btn_sync <= btn_meta;
         sw_meta  <= sw;
         sw_sync  <= sw_meta;
     end
 
     wire rst_n = ~btn_sync[1];
-    reg [6:0] clock_count;
-    wire ce = (clock_count == 7'd99);
-    always @(posedge clk100) begin
+    reg [2:0] clock_count;
+    wire ce = (clock_count == 3'd4);
+    always @(posedge clk80) begin
         if (!rst_n || ce)
-            clock_count <= 7'd0;
+            clock_count <= 3'd0;
         else
             clock_count <= clock_count + 1'b1;
     end
 
     wire cue = USE_DIP_PMOD ? dip_sync[0] : btn_sync[0];
     // Require a stable release and then a stable press (10 ms each after reset).
-    reg [13:0] cue_count;
+    reg [17:0] cue_count;
     reg stable_cue;
-    always @(posedge clk100) begin
+    always @(posedge clk80) begin
         if (!rst_n) begin
             cue_count <= 0;
             stable_cue <= 1'b1;
         end else if (ce) begin
             if (cue == stable_cue)
                 cue_count <= 0;
-            else if (cue_count == 14'd9999) begin
+            else if (cue_count == 18'd159999) begin
                 cue_count <= 0;
                 stable_cue <= cue;
             end else
@@ -68,7 +81,7 @@ module arty_top #(
     reg [3:0] startup_edges = 0;
     wire flash_ready = startup_edges[3];
     reg previous_cue;
-    always @(posedge clk100) begin
+    always @(posedge clk80) begin
         if (!rst_n)
             previous_cue <= 1'b1;
         else if (ce)
@@ -84,7 +97,7 @@ module arty_top #(
     // source. Supply four complete cycles with CS high before accepting cues.
     wire eos;
     (* ASYNC_REG = "TRUE" *) reg [1:0] eos_sync = 0;
-    always @(posedge clk100) begin
+    always @(posedge clk80) begin
         eos_sync <= {eos_sync[0], eos};
         if (eos_sync[1] && ce && !flash_ready)
             startup_edges <= startup_edges + 1'b1;
@@ -102,9 +115,9 @@ module arty_top #(
 `endif
 
     // Flash changes MISO on the falling serial clock edge. Two fabric clocks
-    // are 20 ns, well inside the 1 us to the next sampling edge.
+    // take 25 ns of the 62.5 ns available before the next sampling edge.
     (* ASYNC_REG = "TRUE" *) reg miso_meta, miso_sync;
-    always @(posedge clk100) begin
+    always @(posedge clk80) begin
         miso_meta <= miso;
         miso_sync <= miso_meta;
     end
@@ -115,7 +128,7 @@ module arty_top #(
     assign jc = MUSELAB_PMODS ? ~{led_on[3:0], led_on[7:4]} : led_on;
 
     flash_player player (
-        .clk(clk100), .rst_n(rst_n), .ce(ce),
+        .clk(clk80), .rst_n(rst_n), .ce(ce),
         .start(start), .song(song), .double_speed(double_speed),
         .miso(miso_sync), .mosi(mosi), .sclk(sclk), .cs_n(cs_n),
         .audio(ja7_audio), .segments(segments)

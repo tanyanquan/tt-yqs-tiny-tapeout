@@ -1,8 +1,8 @@
 # Play Steve and the song library on an Arty A7
 
-The Arty bitstream includes the original eight bars of *Le Poisson Steve* in slot 0. Plug the MuseLab speaker into **JA**, select slot 0, and cue the song with **JD empty**. Choose either the **100T onboard flash** build below for 48 songs with JD free or the **JD Pmod** build for 63 songs. Both song sources use the same player as the ASIC, running from a 1 MHz enable on the Arty's 100 MHz oscillator.
+The Arty bitstream includes the original eight bars of *Le Poisson Steve* in slot 0. Plug the MuseLab speaker into **JA**, select slot 0, and cue the song with **JD empty**. Choose either the **100T onboard flash** build below for 48 songs with JD free or the **JD Pmod** build for 63 songs. The Arty uses the same fixed 16 MHz player as the ASIC. Its MMCM derives an 80 MHz fabric clock from the 100 MHz oscillator. One enable every five fabric cycles gives the player a tick every 62.5 ns. The player advances melody timers every 16 ticks and PWM timers every tick.
 
-These builds play scores at 1 MHz. Rebuild the bitstream and repack any external scores together for the 160/80-clock timing. The separate 16 MHz PWM listening experiment used a different clock enable and flash emulator. The stock wrappers here do not supply that clock.
+Scores and PWM clips from the 79/159 revision work unchanged. Repack earlier millisecond-format scores before using the new bitstream. The onboard build script packs text scores. For a PWM clip on JD, use the [recorded audio instructions](../README.md#play-recorded-audio-at-16-mhz) and program the compact file at the printed offset. Cue its first slot with S2 ON for the default 200 kHz file or OFF for a 100 kHz file built with `--normal`. With board controls, BTN2 takes the place of S2. The digit pattern stays on A during PWM playback.
 
 ## Arty A7-100T onboard flash
 
@@ -45,7 +45,7 @@ Steve opens on E4 (about 329.6 Hz) at either speed. D0, D3, D4, D5 and D6 light 
 
 To replace the demos, append up to 48 score paths to the Vivado command, starting at slot 16. Use `-` for an empty slot. For example, appending `score/bubble_trail.txt - score/harbor_lights.txt` puts songs in slots 16 and 18. The same build also accepts `dip` in place of `muselab` for standard Pmod wiring.
 
-The FPGA wrapper holds flash select high through four clock cycles after startup so STARTUPE2 can take control of CCLK. It then uses the same 500 kHz SPI reader as the JD build. [Digilent constraints](https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-100-Master.xdc) · [AMD configuration guide](https://docs.amd.com/v/u/en-US/ug470_7Series_Config)
+The FPGA wrapper holds flash select high through four clock cycles after startup so STARTUPE2 can take control of CCLK. It then uses the same 8 MHz SPI reader as the JD build. [Digilent constraints](https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-100-Master.xdc) · [AMD configuration guide](https://docs.amd.com/v/u/en-US/ug470_7Series_Config)
 
 ## Prepare the JD Pmod library
 
@@ -68,7 +68,7 @@ With power off, align the GND and 3V3 contacts at the same end of each header. T
 | JC | Optional MuseLab PMOD-LED v1.1 | D0–D3 use JC7–JC10. D4–D7 use JC1–JC4. Each LED lights when its pin is low. |
 | JD | Optional Tiny Tapeout QSPI Pmod for songs 1–63 | JD1 flash CS#, JD2 MOSI, JD3 MISO, JD4 SCLK. JD7–JD8 hold IO2/IO3 high. JD9–JD10 deselect both PSRAM chips. |
 
-The reader sends the standard single-lane `03h` flash command at 500 kHz. [QSPI Pmod pinout](https://github.com/mole99/qspi-pmod#pinout) · [MuseLab module schematics](https://github.com/wuxx/icesugar/tree/master/schematic) · [Arty A7-35T constraints](https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-35-Master.xdc) · [Arty A7-100T constraints](https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-100-Master.xdc)
+The reader sends the standard single-lane `03h` flash command at 8 MHz. [QSPI Pmod pinout](https://github.com/mole99/qspi-pmod#pinout) · [MuseLab module schematics](https://github.com/wuxx/icesugar/tree/master/schematic) · [Arty A7-35T constraints](https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-35-Master.xdc) · [Arty A7-100T constraints](https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-100-Master.xdc)
 
 ## Build and cue a song with the JD profile
 
@@ -93,7 +93,7 @@ Slot and speed are latched when the cue is accepted. BTN1 aborts playback in all
 
 ## Run the pin tests
 
-On the Arty A7-100T with S25FL128SAG flash, both MuseLab builds met 100 MHz timing in Vivado 2025.2. A temporary JTAG test supplied switch patterns internally and recorded the audio, LED and chip-select signals over USB serial. The three songs matched the durations in the table at both speeds. For the physical Pmod check, use the standard MuseLab bitstream and confirm the speaker, switches and LEDs using the procedure above.
+The Icarus tests model the MMCM output and lock delay. Use the Vivado build reports for routed timing and the physical board for a listening test.
 
 ```sh
 mkdir -p build
@@ -101,7 +101,7 @@ iverilog -g2012 -s test_arty_pmods -o build/test_arty_pmods fpga/test_arty_pmods
 vvp build/test_arty_pmods
 ```
 
-For each build option, the test leaves JD unplugged, cues Steve and measures its opening pitch on JA7, its display on JC and all eight idle levels on JD. It then attaches a flash model, selects an external song and checks its read command, address, pitch and duration.
+For each build option, the test leaves JD unplugged, cues Steve and measures its opening pitch on JA7, its display on JC and all eight idle levels on JD. It then attaches a flash model, selects an external song and checks its read command, address, pitch and duration. A PWM frame follows the E4 in the same SPI transaction. The test measures its high time and total length at 100 or 200 kHz.
 
 Run the onboard test separately. Its simulation-only STARTUPE2 model delays EOS and absorbs the initial three CCLK cycles. The test also checks that slot 15 stays quiet, changing the selector with S1 held cannot start playback, and slot 16 sends a read to 0x400000 and produces the expected audio.
 
