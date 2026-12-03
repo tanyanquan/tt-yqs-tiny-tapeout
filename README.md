@@ -2,7 +2,7 @@
 
 The chip plays the original eight bars of *Le Poisson Steve* from an on-chip ROM. Select song 0, leave the QSPI header empty and cue playback. Steve opens on E4 and plays for 16 seconds, or 8 seconds at double speed. The optional Tiny Tapeout QSPI Pmod adds 63 starting addresses for scores or recorded audio. Both use the same one-bit output.
 
-**Choose the clock before reset.** This branch targets 16 MHz for timing closure. Run melodies at 1 MHz to keep their written pitch and tempo. Repack old flash scores for this revision because the duration unit changed from 1 ms to 160 µs at normal speed.
+**Set the clock once to 16 MHz.** The player recognizes PWM records automatically. It advances melody counters once every 16 clocks, so a melody tick is still 1 µs. Flash files from the 79/159 experiment work unchanged. Repack earlier scores that used millisecond duration units.
 
 To hear the chip simulation, open `eight-bars.wav` in the **test-results** artifact of the **test** workflow. The WAV captures the dedicated audio output at normal speed. [Regenerate the WAV locally](test/README.md)
 
@@ -14,14 +14,14 @@ To hear the chip simulation, open `eight-bars.wav` in the **test-results** artif
 | 1 | Harbor Lights | QSPI flash | 8 s |
 | 2 | Bubble Trail | QSPI flash | 4 s |
 
-To hear Steve on the Tiny Tapeout demo board, connect the audio Pmod to the output header, select the project, set the clock to **1 MHz**, and pulse reset with all input switches low. Raise `ui[0]` to play. For the two external demo tunes, run the packer with Python 3 or download the `qspi-song-library` artifact from the branch's **test** workflow and unzip it.
+To hear Steve on the Tiny Tapeout demo board, connect the audio Pmod to the output header, select the project, set the clock to **16 MHz**, and pulse reset with all input switches low. Raise `ui[0]` to play. For the two external demo tunes, run the packer with Python 3 or download the `qspi-song-library` artifact from the branch's **test** workflow and unzip it.
 
 ```sh
 python3 score/pack.py -o build/songs.bin
 ```
 
 1. Plug the memory Pmod into **BIDIR** on a Tiny Tapeout demo board. Use the Tiny Tapeout Flasher to program and verify `songs.bin` at decimal offset **0**. This replaces the contents of the affected flash sectors. A shorter image preserves previously programmed slots beyond its end. [Official flash programming guide](https://tinytapeout.com/guides/configure-flash-qspi-pmod/)
-2. For playback, select the experimental design, run the project clock at **1 MHz**, and pulse reset with start low. Set `ui[7:2]` to the song number and `ui[1]` to 0 for normal tempo or 1 for double. Raise `ui[0]` to play. A second cue during playback is ignored. Reset stops playback.
+2. For playback, select the experimental design, run the project clock at **16 MHz**, and pulse reset with start low. Set `ui[7:2]` to the song number and `ui[1]` to 0 for normal tempo or 1 for double. Raise `ui[0]` to play. A second cue during playback is ignored. Reset stops playback.
 3. The display shows the current note letter and blanks during rests. An erased external slot stays silent. On the Arty A7, JD can stay empty for Steve. Use the QSPI board on JD for songs 1–63 or the Arty A7-100T onboard flash build for songs 16–63. [Arty build and pinout](fpga/README.md)
 
 ## Add a song
@@ -61,6 +61,16 @@ python3 score/encode_pwm.py clip.wav --slot 1 -o build/clip.bin
 Program and verify this compact file at **262144** (0x040000) on the external flash. Check the printed slot range first. A 20-second clip occupies slots 1–62, replacing the demo tunes there. It takes 16,000,004 bytes including the end marker. Only select the first slot to play the entire clip. The encoder rejects overflow.
 
 Set the project clock to **16 MHz**, reset with start low, select slot 1 and raise start with `ui[1]` **high** for 200 kHz PWM. For 100 kHz, encode with `--normal` and play with `ui[1]` **low**. A 20-second clip then takes 8,000,004 bytes. Match the switch to the file so the pulse widths and playback rate are correct. The digit shows A throughout a clip. The repository contains no audio recording.
+
+## Combine a recording and a single note
+
+A 20-second 200 kHz clip starting in slot 1 leaves slot 63 free. To put a standalone A4 there, save `A4:16` as a one-bar score called `a4.txt`. At 480 BPM the bar lasts half a second.
+
+```sh
+python3 score/pack.py --slot 63 --bpm 480 -o build/a4.bin a4.txt
+```
+
+Program this eight-byte payload at **16515072** (0xFC0000). Leave the clock at 16 MHz. Cue slot 1 with fast timing for the clip, then release start and cue slot 63 with normal timing for A4. Slot 0 always plays Steve. A new cue after playback needs no reset.
 
 ## Silicon art
 

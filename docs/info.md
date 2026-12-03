@@ -2,29 +2,31 @@
 
 Song 0 is the complete eight-bar *Le Poisson Steve* lead. An on-chip ROM feeds the player directly, with flash chip-select high and the serial clock low throughout playback. The clock divider, note timer, display and speaker are shared with songs 1–63.
 
-Set the project clock to **1 MHz for scores** and **16 MHz for recorded audio**. The chip has no mode bit. Every sounding record starts high and toggles after each half-period until the next record takes over. A long record makes a square wave. A short record can end after just one high pulse. Varying that pulse width from record to record produces PWM for the Audio Pmod's filter.
+Set the project clock to **16 MHz** for all playback. The player checks each flash record as it arrives. Letter A, duration 1 and a half-period from 40 through 160 together select PWM. Every other playable record, including every on-chip note, uses melody timing. The score packer rejects this reserved combination.
 
-The optional 16 MiB QSPI Pmod uses single-lane mode-0 SPI (03h, 24-bit address). SCK runs at half the project clock, 500 kHz for scores or 8 MHz for clips. The player fetches the next 32 bits in 64 clocks, within even the shortest 80-clock record. SCK pauses low between fetches. Both PSRAMs stay deselected.
+A PWM tick is one project clock (62.5 ns). For melodies a four-bit counter enables the timers once every 16 clocks (1 µs). Every sounding record starts high and toggles after each half-period until the next record takes over. A long record makes a square wave. A short record can end after just one high pulse. Varying that pulse width from record to record produces PWM for the Audio Pmod's filter.
 
-Slot N starts at N × 262144 bytes for N from 1 to 63. The first 256 KiB are reserved. The score packer limits a song to one slot. PWM clips can continue across slot boundaries in the same read until the final stop word. Reserve every slot the encoder reports. Repack old songs because this revision changes the duration unit.
+The optional 16 MiB QSPI Pmod uses single-lane mode-0 SPI (03h, 24-bit address). SCK runs at 8 MHz for both scores and clips. The player fetches the next 32 bits in 64 clocks, within even the shortest 80-clock record. SCK pauses low between fetches. Both PSRAMs stay deselected.
+
+Slot N starts at N × 262144 bytes for N from 1 to 63. The first 256 KiB are reserved. The score packer limits a song to one slot. PWM clips can continue across slot boundaries in the same read until the final stop word. Reserve every slot the encoder reports. Existing 79/159 payloads work unchanged. Repack older scores that use millisecond durations.
 
 | Bits in the big-endian 32-bit record | Meaning |
 | --- | --- |
 | 31–29 | 0 for rest or 1–7 for A–G. PWM uses A. |
-| 28–16 | Half-period in project clocks, 1–8191 for sound or 0 for rest. |
-| 15–0 | 1–65,534 units. Each unit lasts 160 clocks with `ui_in[1]` low or 80 with it high. |
+| 28–16 | Half-period in playback ticks, 1–8191 for sound or 0 for rest. |
+| 15–0 | 1–65,534 units. Each unit lasts 160 playback ticks with `ui_in[1]` low or 80 with it high. |
 
 Zero or 65,535 units end playback, as does a nonzero letter with zero half-period. Erased flash therefore stops the player.
 
-- At 1 MHz the opening E4 is `A5 ED 0C 35`. It toggles every 1,517 clocks for 3,125 units, lasting 500 ms or 250 ms at double speed. The score packer rounds cumulative event boundaries to avoid drift. Tied D4 plays continuously across bars 4 and 5. Written flats and sharps retain their letters, so Db4 and C#4 sound alike and display d and C.
+- The opening E4 is `A5 ED 0C 35`. It toggles every 1,517 melody ticks for 3,125 units, lasting 500 ms or 250 ms at double speed. The score packer rounds cumulative event boundaries to avoid drift. Tied D4 plays continuously across bars 4 and 5. Written flats and sharps retain their letters, so Db4 and C#4 sound alike and display d and C.
 - At 16 MHz with fast timing, `20 3C 00 01` lasts 80 clocks, high for 60 and low for 20. This 75% duty cycle is the encoder's silence level. Widths of 40–80 clocks give one pulse per 5 µs frame (200 kHz). With normal timing use a separately encoded 100 kHz clip with widths of 80–160 clocks. Idle drives the pin low.
 
 ## How to test
 
 1. With power off, plug the Tiny Tapeout Audio Pmod into **OUTPUT**. Set its jumper to **Piezo** for the onboard sounder or **Phono** for the 3.5 mm jack. Built-in Steve plays with BIDIR empty.
 2. To play the external songs as well, fit the Tiny Tapeout QSPI Pmod directly into **BIDIR**. Program and verify a score library at offset 0 or a compact clip at the offset printed by the encoder. Disconnect the flasher and return the board to playback mode, for example by cycling power. Leave all eight BIDIR pins as inputs on the demo board's RP2 (`uio_oe_pico = 0`) so the ASIC and flash control the bus. [Flash programming](https://tinytapeout.com/guides/configure-flash-qspi-pmod/) · [Demo-board controls](https://tinytapeout.com/guides/get-started-demoboard-etr/#uio_oe_pico)
-3. Select the project and set its clock to 1 MHz for scores or 16 MHz for clips. Hold start low, apply active-low reset for at least one rising clock edge, then release reset. Allow the synchronizer to see the low cue before starting.
-4. Set `ui_in[7:2]` to a six-bit binary slot number and `ui_in[1]` to the desired score speed or the clip setting (high by default, low for `--normal`). Hold them stable before and through the rising start cue on `ui_in[0]`. The chip latches both for this playback. At 1 MHz slot 0 begins on E4, shows E on the digit and plays for 16 seconds, or 8 seconds at double speed.
+3. Select the project and set its clock to 16 MHz. Hold start low, apply active-low reset for at least one rising clock edge, then release reset. Allow the synchronizer to see the low cue before starting.
+4. Set `ui_in[7:2]` to a six-bit binary slot number and `ui_in[1]` to the desired score speed or the clip setting (high by default, low for `--normal`). Hold them stable before and through the rising start cue on `ui_in[0]`. The chip latches both for this playback. Slot 0 begins on E4, shows E on the digit and plays for 16 seconds, or 8 seconds at double speed.
 5. Release start and raise it again after playback to replay. A cue held high through reset must first be released. An end marker silences the speaker and blanks the digit.
 
 ## External hardware

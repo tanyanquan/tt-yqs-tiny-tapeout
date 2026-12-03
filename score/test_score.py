@@ -17,6 +17,15 @@ class ScoreTest(unittest.TestCase):
                 self.assertEqual(data[:4], bytes.fromhex("a5 ed 0c 35"))
                 self.assertEqual(data.count(bytes.fromhex("86 a7 30 d4")), 1)  # tied D4
 
+    def test_pwm_word_is_reserved(self):
+        # Extreme tempos can make even a written note last just one unit.
+        with TemporaryDirectory() as tmp:
+            score = Path(tmp) / "short.txt"
+            score.write_text("A7:1 R:15\n")
+            with self.assertRaisesRegex(ValueError, "reserved PWM"):
+                encode_score(score, 93750)
+            self.assertEqual(encode_score(score, 46875)[:4], bytes.fromhex("20 8e 00 02"))
+
     def test_cumulative_rounding(self):
         with TemporaryDirectory() as tmp:
             score = Path(tmp) / "score.txt"

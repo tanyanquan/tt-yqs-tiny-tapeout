@@ -26,7 +26,7 @@ def encode_score(path, bpm):
     previous_units = 0
     for bar, pitch, midi, ticks in read_events(path):
         ticks_elapsed += ticks
-        # At 1 MHz a normal unit is 160 clocks. A sixteenth is 15 / BPM seconds.
+        # A normal melody unit is 160 one-microsecond ticks. A sixteenth is 15 / BPM seconds.
         # Round each absolute boundary so fractional tick lengths never accumulate drift.
         end_units = (93_750 * ticks_elapsed + bpm // 2) // bpm
         duration_units = end_units - previous_units
@@ -39,6 +39,8 @@ def encode_score(path, bpm):
             if half_period > 8191:
                 raise ValueError(f"bar {bar}: {pitch} exceeds the 13-bit half-period range")
             letter = "ABCDEFG".index(pitch[0]) + 1
+        if letter == 1 and duration_units == 1 and 40 <= half_period <= 160:
+            raise ValueError(f"bar {bar}: {pitch} uses a reserved PWM encoding, lengthen the note")
         word = (letter << 29) | (half_period << 16) | duration_units
         data.extend(word.to_bytes(4, "big"))
         previous_units = end_units

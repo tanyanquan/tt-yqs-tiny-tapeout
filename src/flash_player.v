@@ -41,7 +41,17 @@ module flash_player (
     reg [7:0] ticks_left;
     reg [12:0] half_period, half_left;
     reg [2:0] letter;
-    wire event_ends = (ticks_left == 0) && (units_left == 16'd1);
+    // Only an external one-unit A with a width of 40..160 is PWM.
+    // Decode the buffered flash word at load, before prefetch overwrites it.
+    wire next_pwm = !select_n && (shift[31:29] == 3'd1) &&
+                    (shift[15:0] == 16'd1) && (shift[28:16] >= 13'd40) &&
+                    (shift[28:16] <= 13'd160);
+    reg pwm;
+    reg [3:0] phase;
+    // Clock enables only. SPI runs at the full player rate in both modes.
+    // A melody advances on every 16th enable, including the last tick.
+    wire step = pwm || (&phase);
+    wire event_ends = step && (ticks_left == 0) && (units_left == 16'd1);
     wire take_record = (state == READY) && (!active_event || event_ends);
     wire cue = (state == IDLE) && start && !previous_start;
     wire shifting = (state == COMMAND) || (state == RECEIVE);
@@ -95,10 +105,12 @@ module flash_player (
         end
     end
 
-    // Prefetch takes 64 ticks. The shortest allowed event is 80 ticks. Installing
+    // Prefetch takes 64 clocks. The shortest event lasts 80 clocks. Installing
     // the next record on the final tick keeps SPI timing out of musical time.
     always @(posedge clk) begin
         if (!rst_n) begin
+            phase <= 4'd0;
+            pwm <= 1'b0;
             active_event <= 1'b0;
             letter <= 0;
             audio <= 1'b0;
@@ -108,6 +120,8 @@ module flash_player (
             half_left <= 13'd0;
         end else if (ce) begin
             if (take_record) begin
+                phase <= 4'd0;
+                pwm <= next_pwm;
                 active_event <= !stop_record;
                 letter <= stop_record ? 3'd0 : next_letter;
                 audio <= !stop_record && (next_letter != 0);
@@ -115,7 +129,10 @@ module flash_player (
                 half_left <= next_period;
                 units_left <= next_units;
                 ticks_left <= tick_reload;
+            end else if (active_event && !step) begin
+                phase <= phase + 1'b1;
             end else if (active_event) begin
+                phase <= 4'd0;
                 if (ticks_left == 0) begin
                     ticks_left <= tick_reload;
                     units_left <= units_left - 1'b1;
