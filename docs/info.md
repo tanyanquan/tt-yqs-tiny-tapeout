@@ -22,7 +22,7 @@ Each record is a big-endian four-byte word. Legacy PWM uses letter A, duration 1
 | 28–16 | Half-period in µs, 0 for a rest | High time in 62.5 ns clocks |
 | 15–0 | Duration in units of 160 µs or 80 µs | 1 frame |
 
-For animated PWM, bits 31–25 directly drive segments G through A (bit 25 lights A), bit 24 is 1, bits 23–16 hold the pulse width and bits 15–0 are 1. Pack a frame as `(mask << 25) | (1 << 24) | (width << 16) | 1`. All 128 masks work, including blank. For example, `81 28 00 01` lights only G at 200 kHz silence. The player holds the mask until the next frame. Bit 24 remains part of the pitch for multi-unit notes. Use `--display mouth`, `vu`, `spinner` or `blank` with the WAV encoder. Only the default `letter` format works on earlier players.
+For animated PWM, bits 31–25 directly drive segments G through A (bit 25 lights A), bit 24 is 1, bits 23–16 hold the pulse width and bits 15–0 are 1. Pack a frame as `(mask << 25) | (1 << 24) | (width << 16) | 1`. All 128 masks work, including blank. For example, `81 28 00 01` lights only G at 200 kHz silence. The player holds the mask until the next frame. Bit 24 remains part of the pitch for multi-unit notes. Use `--display linear` for an LED row or choose `mouth`, `vu`, `spinner` or `blank` with the WAV encoder. Only the default `letter` format works on earlier players.
 
 A four-bit counter advances the melody timers every 16 clocks. Pitch and duration are independent. The opening E4, `A5 ED 0C 35`, toggles every 1,517 µs for 500 ms at normal tempo or 250 ms at double tempo. Db4 and C#4 share a pitch and display d and C respectively.
 

@@ -121,9 +121,9 @@ Build the player from this branch before using animated clips. Earlier hardware 
 python3 score/encode_pwm.py clip.wav --slot 1 --display mouth -o build/singing.bin
 ```
 
-Choose `mouth` (four mouth shapes), `vu` (zero to three horizontal bars), `spinner` (one clockwise step every 100 ms), or `blank` (A–G off). The audio pin still drives the decimal point. For the Arty onboard example use slot 18 and the [data-only programming steps](fpga/README.md#recorded-audio-in-slot-18).
+Choose `linear` (a bar that fills D0 through D6 on a row of LEDs), `mouth` (four mouth shapes), `vu` (zero to three horizontal bars), `spinner` (one clockwise step every 100 ms), or `blank` (A–G off). The audio pin still drives the decimal point. For the Arty onboard example use slot 18 and the [data-only programming steps](fpga/README.md#recorded-audio-in-slot-18).
 
-Python measures the normalized peak in 20 ms windows for mouth and VU. The display opens immediately and falls at most one level per window. Each four-byte frame carries its own bitmap, so audio timing, clip size and later-slot starts are unchanged. For custom animations see the [record layout](docs/info.md#flash-records).
+Python measures the normalized peak in 20 ms windows for the linear meter, mouth and VU. The linear meter rounds the peak to zero through seven LEDs. The display opens immediately and falls at most one level per window. Each four-byte frame carries its own bitmap, so audio timing, clip size and later-slot starts are unchanged. For custom animations see the [record layout](docs/info.md#flash-records).
 
 ### Maximum recording length
 

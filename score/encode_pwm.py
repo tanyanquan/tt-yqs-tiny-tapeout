@@ -37,7 +37,7 @@ def mono_samples(wav):
         remaining -= count
 
 
-DISPLAYS = ("letter", "mouth", "vu", "spinner", "blank")
+DISPLAYS = ("letter", "mouth", "vu", "linear", "spinner", "blank")
 
 
 def display_track(codes, rate, display):
@@ -57,6 +57,11 @@ def display_track(codes, rate, display):
             start = block * rate // 50
             end = max(start + 1, (block + 1) * rate // 50)
             peak = max(abs(x - 125) for x in codes[start:end])
+            if display == "linear":
+                # Round normalized peak to 0..7 LEDs, filling from D0 to D6.
+                level = max(level - 1, (7 * peak + 62) // 125)
+                masks.append((1 << level) - 1)
+                continue
             # Immediate attack, decay at most one level per 20 ms.
             level = max(level - 1, (peak >= 6) + (peak >= 35) + (peak >= 85))
             shapes = (0x40, 0x48, 0x5c, 0x3f) if display == "mouth" else (0, 8, 0x48, 0x49)
@@ -110,7 +115,7 @@ def main():
     parser.add_argument("wav", type=Path, help="PCM WAV, downmixed and peak-normalized")
     parser.add_argument("--slot", type=int, required=True, help="start selector (1–63)")
     parser.add_argument("--display", choices=DISPLAYS, default="letter",
-                        help="seven-segment animation (default: legacy letter A)")
+                        help="display animation (linear fills D0-D6, default: legacy letter A)")
     parser.add_argument("--normal", action="store_true", help="100 kHz with S2 OFF")
     parser.add_argument("-o", "--output", type=Path, required=True)
     args = parser.parse_args()

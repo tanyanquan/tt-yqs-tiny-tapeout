@@ -59,6 +59,9 @@ class PwmTest(unittest.TestCase):
             encode_pwm(self.path, 63)
 
     def test_display(self):
+        ramp = bytes([125, 143, 89, 179, 54, 214, 18, 250] + [125] * 7)
+        self.assertEqual(display_track(ramp, 50, "linear"),
+                         [0, 1, 3, 7, 15, 31, 63, 127, 63, 31, 15, 7, 3, 1, 0])
         codes = bytes([125, 135, 75, 250, 125, 125, 125])
         self.assertEqual(display_track(codes, 50, "mouth"), [64, 72, 92, 63, 92, 72, 64])
         self.assertEqual(display_track(codes, 50, "vu"), [0, 8, 72, 73, 72, 8, 0])
@@ -68,7 +71,7 @@ class PwmTest(unittest.TestCase):
             legacy = encode_pwm(self.path, 1, normal)
             block = 2000 if normal else 4000
             for mode, masks in [("mouth", [64, 63, 92]), ("vu", [0, 73, 72]),
-                                ("blank", [0]*3), ("spinner", [1]*3)]:
+                                ("linear", [0, 127, 63]), ("blank", [0]*3), ("spinner", [1]*3)]:
                 data = encode_pwm(self.path, 1, normal, mode)
                 self.assertEqual(data[-4:], bytes(4))
                 for n in range(1, 4):
