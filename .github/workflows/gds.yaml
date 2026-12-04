@@ -47,3 +47,36 @@ jobs:
       id-token: write   # to verify the deployment originates from an appropriate source
     steps:
       - uses: TinyTapeout/tt-gds-action/viewer@ttgf26d
+
+  properties:
+    runs-on: ubuntu-24.04
+    container: debian:trixie-slim
+    timeout-minutes: 15
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates git make python3 yosys z3
+      - uses: actions/checkout@v6
+      - uses: actions/checkout@v6
+        with:
+          repository: YosysHQ/sby
+          ref: b21f778333efc1e7c33fe22b56d43f87e4f759d4
+          path: build/sby
+      - run: make -C build/sby install PREFIX=/usr/local && python3 formal/properties.py
+
+  equivalence:
+    needs: gds
+    runs-on: ubuntu-24.04
+    container: debian:trixie-slim
+    timeout-minutes: 15
+    steps:
+      - run: apt-get update && apt-get install -y --no-install-recommends ca-certificates git python3 yosys
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          name: tt_submission
+          path: build/routed
+      - uses: actions/checkout@v6
+        with:
+          repository: google/globalfoundries-pdk-libs-gf180mcu_fd_sc_mcu7t5v0
+          ref: 43beb45e4d323a76239de436db2df6732e9a689b
+          path: build/gf
+      - run: python3 formal/equivalence.py build/routed build/gf

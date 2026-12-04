@@ -1,0 +1,15 @@
+[options]
+mode prove
+depth 5
+
+[engines]
+smtbmc z3
+
+[script]
+read -formal project.v flash_player.v steve_rom.v
+prep -top tt_um_tanyanquan_le_poisson_steve
+
+[files]
+build/formal/project.v
+build/formal/flash_player.v
+src/steve_rom.v

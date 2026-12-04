@@ -77,3 +77,5 @@ python -m cocotb_tools.check_results test/results.xml
 ```
 
 The gate-level run checks Steve's opening E4 and reset at both speeds. It shortens the pickup test to a 40 ms bar at 6,000 BPM and retains the PWM sweeps, mixed records and SPI checks. Full-song playback and WAV export run only at RTL. The gate-level Makefile uses functional cell models. For routed setup and hold margins, inspect `tt_submission/stats/metrics.csv` from the same build.
+
+[Formal verification](../formal/README.md) covers ASIC properties and RTL-to-routed-netlist equivalence.
