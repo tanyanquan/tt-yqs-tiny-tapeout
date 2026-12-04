@@ -2,7 +2,7 @@
 
 This experimental JTAG build uses JD for a MuseLab PMOD-TFTLCD v1.1. The display runs as soon as reset is released. Steve swims, blinks and opens his mouth when the player shows a nonblank note or animation mask. The mouth samples the seven display bits once per frame, so it can miss brief events. It does not measure loudness.
 
-The [existing player](../src/flash_player.v) still reads the built-in tune or the Arty's onboard flash. The display runs independently of playback. An audio Pmod is optional. No external QSPI Pmod is needed. This target does not build a flash image, change the ASIC source list or add an LCD interface to the submitted chip.
+The [existing player](../src/flash_player.v) still reads the built-in tune or the Arty's onboard flash. The display runs independently of playback. An audio Pmod is optional. No external QSPI Pmod is needed. This JTAG target builds no flash image. The experimental ASIC now shares the display RTL. See the [ASIC reset selection](../docs/info.md). The submitted revision is unchanged.
 
 ## Connect only the display header
 
@@ -36,21 +36,21 @@ Run from the repository root with Icarus Verilog. The default test checks two co
 
 ```sh
 mkdir -p build
-iverilog -g2012 -s test_aquarium -o build/test_aquarium fpga/aquarium.v fpga/test_aquarium.v
+iverilog -g2012 -s test_aquarium -o build/test_aquarium src/aquarium.v fpga/test_aquarium.v
 vvp build/test_aquarium
 vvp build/test_aquarium +dump +frames=32
 python fpga/preview_aquarium.py
 # build/aquarium.gif
 
-iverilog -g2012 -DARTY_ONBOARD_FLASH -DARTY_AQUARIUM -s test_arty_onboard -o build/test_combined fpga/test_arty_onboard.v fpga/test_arty_pmods.v fpga/arty_top.v fpga/aquarium.v src/flash_player.v src/steve_rom.v
+iverilog -g2012 -DARTY_ONBOARD_FLASH -DARTY_AQUARIUM -s test_arty_onboard -o build/test_combined fpga/test_arty_onboard.v fpga/test_arty_pmods.v fpga/arty_top.v src/aquarium.v src/flash_player.v src/steve_rom.v
 vvp build/test_combined
 ```
 
-The [controller](aquarium.v) uses the player's 16 MHz enable to drive 8 MHz SPI mode 0. Three blank scans provide 153.6 ms each at power-up, after software reset and after sleep-out. The [ILI9341](https://www.olimex.com/Products/ARM/ST/STM32-LCD/resources/ILI9341.pdf) stores the image. Verilog generates one RGB565 pixel at a time from 8×8 blocks. A 320×240 frame takes 1,228,800 data bits plus an 8-bit RAMWR command, about 6.51 frames/s. The GIF reconstructs SPI bytes in write order. It cannot model panel scanning, tearing, hardware rotation or color order.
+The [controller](../src/aquarium.v) uses the player's 16 MHz enable to drive 8 MHz SPI mode 0. Three blank scans provide 153.6 ms each at power-up, after software reset and after sleep-out. The [ILI9341](https://www.olimex.com/Products/ARM/ST/STM32-LCD/resources/ILI9341.pdf) stores the image. Verilog generates one RGB565 pixel at a time from 8×8 blocks. A 320×240 frame takes 1,228,800 data bits plus an 8-bit RAMWR command, about 6.51 frames/s. The GIF reconstructs SPI bytes in write order. It cannot model panel scanning, tearing, hardware rotation or color order.
 
 ## What would fit on GF180?
 
-The [area harness](aquarium_area.v) exposes four extra outputs for synthesis only. It keeps the LCD logic observable and ties its enable high for a 16 MHz ASIC clock. It does not solve pin sharing with an external flash module. Reproduce from the repository root with a local copy of the GF180MCU 7-track library, Yosys and ABC.
+The [original area harness](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/tree/295d65b/fpga) exposes four extra outputs for synthesis only. It keeps the LCD logic observable and ties its enable high for a 16 MHz ASIC clock. It does not solve pin sharing with an external flash module. Reproduce at commit `295d65b` from the repository root with a local copy of the GF180MCU 7-track library, Yosys and ABC.
 
 ```sh
 python fpga/measure_aquarium.py build/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib --yosys yowasp-yosys
@@ -62,4 +62,4 @@ python fpga/measure_aquarium.py build/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib 
 | Player and aquarium | 30,834 µm² | +50.5% |
 | Built-in song only and aquarium, slot fixed to 0 | 24,084 µm² | +17.5% |
 
-The last row lets synthesis remove unused logic. It is a separate measurement, with no change to the FPGA's song choices. Small differences between synthesis runs are normal. These numbers exclude the 486 µm² fish artwork, physical cells and routing overhead. The [existing single-tile layout](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47360096698) used 65.4% of a 51,967 µm² core after implementation. The combined designs have no placement, routing or timing result on GF180. A passing GDS workflow on this branch still builds the original ASIC alone.
+The last row lets synthesis remove unused logic. It is a separate measurement, with no change to the FPGA's song choices. Small differences between synthesis runs are normal. These numbers exclude the 486 µm² fish artwork, physical cells and routing overhead. The [existing single-tile layout](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47360096698) used 65.4% of a 51,967 µm² core after implementation. On this branch the same command measures just the integrated ASIC top. These historical estimates predate the experimental ASIC integration. The branch now builds the full player and one display with a reset-selected output mux.

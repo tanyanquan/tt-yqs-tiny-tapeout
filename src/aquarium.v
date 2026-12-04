@@ -6,7 +6,7 @@ module aquarium (
     output reg tft_cs_n, tft_sck, tft_mosi, tft_dc
 );
     localparam POWER=0, RESET_LCD=1, WAKE=2, CONFIGURE=3, DRAW=4, RESTART=5;
-    reg [2:0] state;
+    (* fsm_encoding = "none" *) reg [2:0] state;
     reg [4:0] phase; // two ticks per bit, 16 bits per pixel
     reg [8:0] x;
     reg [7:0] y;

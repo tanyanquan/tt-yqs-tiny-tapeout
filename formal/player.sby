@@ -6,10 +6,11 @@ depth 5
 smtbmc z3
 
 [script]
-read -formal project.v flash_player.v steve_rom.v
+read -formal aquarium.v project.v flash_player.v steve_rom.v
 prep -top tt_um_tanyanquan_le_poisson_steve
 
 [files]
+src/aquarium.v
 build/formal/project.v
 build/formal/flash_player.v
 src/steve_rom.v

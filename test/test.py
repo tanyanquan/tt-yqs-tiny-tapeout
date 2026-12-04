@@ -546,3 +546,30 @@ async def display_at_16mhz(dut):
         assert int(dut.uo_out.value) == 0x80 | SEGMENTS["C"]
         await Timer(32 * frame * CLOCK_PS, unit="ps")
         assert_quiet(dut)
+
+@cocotb.test()
+async def aquarium_with_external_note(dut):
+    """Reset selects the LCD without reserving a slot or disturbing audio."""
+    dut.ena.value = 1
+    dut.uio_in.value = MISO
+    dut.ui_in.value = 0xA8
+    dut.rst_n.value = 0
+    await Timer(5, unit="us")
+    assert int(dut.uo_out.value) == 1
+    dut.rst_n.value = 1
+    memory = {}
+    store(memory, 42, event("C", 100, 10) + bytes(4))
+    flash = SerialNor(dut, memory)
+    cocotb.start_soon(flash.run())
+    await start(dut, 42)
+    await audio_rise(dut)
+    dut.ui_in.value = 0
+    await check_pitch(dut, 100)
+    # Initial power-up pause. CS stays high and the LCD clock stays low.
+    assert int(dut.uo_out.value) & 0x3D == 1
+    assert int(dut.uio_oe.value) == 0xFB
+    await reset(dut)
+    await start(dut, 0)
+    await audio_rise(dut)
+    await Timer(10, unit="ns")
+    assert int(dut.uo_out.value) & 0x7F == SEGMENTS["E"]

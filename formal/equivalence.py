@@ -17,7 +17,12 @@ FIELDS = {
     "half_period": 13, "shift": 32, "ticks_left": 8, "units_left": 16,
 }
 PLAYER_BITS = sum(FIELDS.values()) + 4
-TOP_BITS = PLAYER_BITS + 3
+DISPLAY_FIELDS = {"state": 3, "phase": 5, "x": 9, "y": 8, "frame": 5, "mouth": 1}
+DISPLAY_BITS = sum(DISPLAY_FIELDS.values())
+DISPLAY_END = PLAYER_BITS + DISPLAY_BITS
+TFT = ("tft_cs_n", "tft_sck", "tft_mosi", "tft_dc")
+TOP_FIELDS = ("flash_clk", "start_sync", "start_meta", "aquarium_mode", *TFT)
+TOP_BITS = DISPLAY_END + len(TOP_FIELDS)
 
 
 def replace(text, old, new):
@@ -33,15 +38,22 @@ def reference():
     fields = ", ".join(FIELDS)
     player = replace(player, "endmodule",
                      "assign probe = {" + fields + ", 4'b0001 << state};\nendmodule")
+    display = Path("src/aquarium.v").read_text()
+    display = replace(display, "module aquarium (",
+                      f"module aquarium (output [{DISPLAY_BITS-1}:0] probe,")
+    display = replace(display, "endmodule",
+                      "assign probe = {" + ", ".join(DISPLAY_FIELDS) + "};\nendmodule")
     rtl = Path("src/project.v").read_text()
     rtl = replace(rtl, f"module {TOP} (", f"module gold (output [{TOP_BITS-1}:0] probe,")
     rtl = replace(rtl, "(* keep *) ttgf_le_poisson_steve_art fish_art ();", "")
     rtl = replace(rtl, "flash_player player (",
                   f"flash_player player (.probe(probe[{PLAYER_BITS-1}:0]),")
+    rtl = replace(rtl, "aquarium display (",
+                  f"aquarium display (.probe(probe[{DISPLAY_END-1}:{PLAYER_BITS}]),")
     rtl = replace(rtl, "endmodule",
-                  f"assign probe[{TOP_BITS-1}:{PLAYER_BITS}] = "
-                  "{flash_clk, start_sync, start_meta};\nendmodule")
-    return rtl + "\n" + player
+                  f"assign probe[{TOP_BITS-1}:{DISPLAY_END}] = "
+                  "{" + ", ".join(TOP_FIELDS) + "};\nendmodule")
+    return rtl + "\n" + player + "\n" + display
 
 
 def implementation(net):
@@ -54,7 +66,16 @@ def implementation(net):
         raise ValueError("Unexpected power connectivity")
     net = replace(net, f"module {TOP} (clk,", "module gate (probe,clk,")
     net = replace(net, " input clk;", f" output [{TOP_BITS-1}:0] probe;\n input clk;")
-    probes = ["flash_clk", "start_sync", "start_meta"]
+    probes = list(TOP_FIELDS)
+    # Flattening can retain the instance port instead of its top-level alias.
+    for name in TFT:
+        if not re.search(rf"\bwire\s+{name}\s*;", net):
+            probes[probes.index(name)] = f"\\display.{name} "
+    # The display FSM retains its binary RTL encoding (fsm_encoding="none").
+    for name, width in DISPLAY_FIELDS.items():
+        for i in reversed(range(width)):
+            suffix = f"[{i}]" if width > 1 else ""
+            probes.append(f"\\display.{name}{suffix} ")
     for name, width in FIELDS.items():
         name = "steve.index" if name == "steve_index" else name
         for i in reversed(range(width)):
@@ -102,7 +123,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     submission = args.artifact / "tt_submission"
     print("Artifact commit:", json.loads((submission / "commit_id.json").read_text())["commit"])
-    for name in ("flash_player.v", "project.v", "steve_rom.v", "ttgf_le_poisson_steve_art.v"):
+    for name in ("aquarium.v", "flash_player.v", "project.v", "steve_rom.v",
+                 "ttgf_le_poisson_steve_art.v"):
         if (args.artifact / "src" / name).read_bytes() != (Path("src") / name).read_bytes():
             raise SystemExit(f"Stale artifact: {name} differs")
     OUT.mkdir(parents=True, exist_ok=True)
@@ -112,5 +134,5 @@ if __name__ == "__main__":
     shutil.copy("formal/equivalence.ys", OUT)
     shutil.copy("src/steve_rom.v", OUT)
     gold = reference()
-    run(replace(gold, "{audio, segments}", "{audio, segments ^ 7'd1}"), negative=True)
+    run(replace(gold, ": segments};", ": (segments ^ 7'd1)};"), negative=True)
     run(gold)

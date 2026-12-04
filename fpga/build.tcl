@@ -64,7 +64,7 @@ if {$onboard || $aquarium} {
     read_xdc [file join $here onboard.xdc]
     if {$aquarium} {
         lappend synth_options -verilog_define ARTY_AQUARIUM
-        read_verilog [file join $here aquarium.v]
+        read_verilog [file join $here ../src/aquarium.v]
         read_xdc [file join $here aquarium.xdc]
     }
 } else {

@@ -35,7 +35,19 @@ module tt_um_tanyanquan_le_poisson_steve (
       .segments(segments), .audio(audio)
   );
 
-  assign uo_out  = {audio, segments};
+  // Sample a switch pattern only in reset. All 64 slots remain selectable.
+  reg aquarium_mode;
+  always @(posedge clk)
+      if (!rst_n) aquarium_mode <= (ui_in == 8'ha8);
+
+  wire tft_dc, tft_sck, tft_mosi, tft_cs_n;
+  aquarium display (
+      .clk(clk), .ce(1'b1), .rst_n(rst_n && aquarium_mode),
+      .singing(|segments), .tft_dc(tft_dc), .tft_sck(tft_sck),
+      .tft_mosi(tft_mosi), .tft_cs_n(tft_cs_n)
+  );
+  // J2 display rows follow the output Pmod. Audio and QSPI stay independent.
+  assign uo_out = {audio, aquarium_mode ? {tft_dc, 2'b00, tft_sck, 1'b0, tft_mosi, tft_cs_n} : segments};
   // Both PSRAMs are deselected. Drive flash /WP and /HOLD high for standard SPI.
   assign uio_out = {4'hf, flash_clk, 1'b0, flash_mosi, flash_cs_n};
   assign uio_oe  = ena ? 8'hfb : 8'h00;

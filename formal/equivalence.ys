@@ -1,5 +1,5 @@
 read_liberty cells.lib
-read_verilog gate.v gold.v steve_rom.v
+read_verilog -noautowire gate.v gold.v steve_rom.v
 miter -equiv -make_outputs gold gate cmp
 hierarchy -check -top cmp
 proc

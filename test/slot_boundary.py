@@ -23,7 +23,7 @@ def main():
             raise ValueError("Expected 65,760 PWM frames and a stop word")
         (Path(tmp) / "clip.bin").write_bytes(payload)
 
-        rtl = ["project.v", "flash_player.v", "steve_rom.v", "ttgf_le_poisson_steve_art.v"]
+        rtl = ["project.v", "aquarium.v", "flash_player.v", "steve_rom.v", "ttgf_le_poisson_steve_art.v"]
         subprocess.run(
             ["iverilog", "-g2012", "-s", "slot_boundary", "-o", "sim.vvp",
              ROOT / "test" / "slot_boundary.sv", *(ROOT / "src" / name for name in rtl)],

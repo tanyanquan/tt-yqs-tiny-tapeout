@@ -1,3 +1,9 @@
+## Experimental aquarium mode
+
+With the 16 MHz clock running, hold reset low with only switches S4, S6 and S8 high (`ui_in = 0xA8`). Keep them stable through reset release. Then select any slot and speed as usual before raising S1. Any other reset pattern restores the seven-segment display. In aquarium mode the LCD replaces the seven-segment signals. Audio on output 7 and the QSPI Pmod on the bidirectional header remain available, including all 64 slot choices.
+
+With power off, jumper MuseLab PMOD-TFTLCD v1.1 J2 pins 1, 2, 4 and 10 to outputs 0 (CS#), 1 (MOSI), 3 (SCK) and 6 (D/C) respectively. Use 3.3 V and common ground. Leave J3 touch disconnected. Use jumpers to split out audio if needed. Disable the onboard digit if possible. The LCD receives an 8 MHz write-only SPI stream. Expect the first full frame about 0.61 seconds after reset. The mouth samples the note or animation mask each frame. Physical wiring and panel behavior are unverified.
+
 ## How it works
 
 The player uses one **16 MHz** clock and one audio pin. Slot 0 plays the eight-bar vocal melody of Tomo’s *Le Poisson Steve* from on-chip ROM. It begins on E4 with no opening rest. D4 is tied across bars 4 and 5. The chip plays the lead alone. Cue it against a separate backing track if desired.
