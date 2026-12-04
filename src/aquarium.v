@@ -43,42 +43,44 @@ module aquarium (
     wire [5:0] col = x[8:3];
     wire [4:0] row = y[7:3];
     wire [3:0] swim = frame[3:0] ^ {4{frame[4]}};
-    wire [5:0] u = col - 6'd2 - {2'b0,swim};
-    wire [4:0] v = row - 5'd7 - {4'b0,frame[2]^frame[1]};
+    wire [5:0] u = col - {2'b0,swim};
+    wire [4:0] v = row - {4'b0,frame[2]^frame[1]};
     wire [4:0] rise = row + frame;
-    localparam [15:0] INK=16'h10e6, FIN=16'heb23, GOLD=16'hfe26,
-        BODY=16'hfc43, LIGHT=16'hff18, FOAM=16'hbfff;
-    reg [15:0] pixel;
+    // Select the transmitted bit of each constant before compositing.
+    function automatic color(input [3:0] bit_index, input [15:0] rgb);
+        color = rgb[bit_index];
+    endfunction
+    reg pixel_bit;
     always @* begin
         // Water, sand, kelp and two staggered columns of bubbles.
-        pixel = row < 8 ? 16'h0557 : row < 16 ? 16'h0434 : 16'h02f0;
-        if (row >= 27) pixel = row == 27 ? 16'hfeaf : 16'he50b;
+        pixel_bit = row < 8 ? color(~phase[4:1], 16'h0557) : row < 16 ? color(~phase[4:1], 16'h0434) : color(~phase[4:1], 16'h02f0);
+        if (row >= 27) pixel_bit = row == 27 ? color(~phase[4:1], 16'hfeaf) : color(~phase[4:1], 16'he50b);
         if (row >= 21 && row < 28 && (col == 2 || col == 37))
-            pixel = 16'h0590;
+            pixel_bit = color(~phase[4:1], 16'h0590);
         if (row >= 23 && row < 27 && (col == 3 || col == 36) && row[0])
-            pixel = 16'h07b2;
+            pixel_bit = color(~phase[4:1], 16'h07b2);
         if (row < 26 && ((col == 5 && rise[3:0] == 0) ||
                          (col == 33 && rise[3:0] == 8)))
-            pixel = FOAM;
-        if (u < 21 && v < 15) begin
-            if ((v == 0 && u >= 10 && u <= 11) ||
-                (v == 1 && u >= 9 && u <= 12)) pixel = FIN;
-            if (u < 5 && (v == 6 || (u <= 2 && v >= 5 && v <= 7) ||
-                (u == 0 && (v == 4 || v == 8) && frame[0]))) pixel = FIN;
-            if ((v >= 2 && v <= 9 && u >= 7 && u <= 16) ||
-                (v >= 3 && v <= 8 && u >= 6 && u <= 18) ||
-                (v >= 4 && v <= 7 && u >= 5 && u <= 19) ||
-                (v == 6 && u >= 3))
-                pixel = v == 2 ? GOLD : v >= 8 ? LIGHT : BODY;
-            if (v >= 3 && v <= 5 && u >= 14 && u <= 16)
-                pixel = (u == 16 && v != 3) || frame == 15 ? INK : 16'hffff;
-            if (v == 6 && u >= 18) pixel = INK;
-            if (mouth && v == 7 && u >= 18 && u <= 19) pixel = 16'hb10a;
-            if ((v == 6 || v == 7) && u >= 8 && u <= 10) pixel = FIN;
-            if ((v == 10 && (u == 8 || u == 13)) ||
-                (v == 11 && (u == 7 || u == 14)) ||
-                (v == 12 && ((u >= 6 && u <= 7) || (u >= 14 && u <= 16))))
-                pixel = INK;
+            pixel_bit = color(~phase[4:1], 16'hbfff);
+        if (u >= 2 && u < 23) begin
+            if ((v == 7 && u >= 12 && u <= 13) ||
+                (v == 8 && u >= 11 && u <= 14)) pixel_bit = color(~phase[4:1], 16'heb23);
+            if (u < 7 && (v == 13 || (u <= 4 && v >= 12 && v <= 14) ||
+                (u == 2 && (v == 11 || v == 15) && frame[0]))) pixel_bit = color(~phase[4:1], 16'heb23);
+            if ((v >= 9 && v <= 16 && u >= 9 && u <= 18) ||
+                (v >= 10 && v <= 15 && u >= 8 && u <= 20) ||
+                (v >= 11 && v <= 14 && u >= 7 && u <= 21) ||
+                (v == 13 && u >= 5))
+                pixel_bit = v == 9 ? color(~phase[4:1], 16'hfe26) : v >= 15 ? color(~phase[4:1], 16'hff18) : color(~phase[4:1], 16'hfc43);
+            if (v >= 10 && v <= 12 && u >= 16 && u <= 18)
+                pixel_bit = (u == 18 && v != 10) || frame == 15 ? color(~phase[4:1], 16'h10e6) : color(~phase[4:1], 16'hffff);
+            if (v == 13 && u >= 20) pixel_bit = color(~phase[4:1], 16'h10e6);
+            if (mouth && v == 14 && u >= 20 && u <= 21) pixel_bit = color(~phase[4:1], 16'hb10a);
+            if ((v == 13 || v == 14) && u >= 10 && u <= 12) pixel_bit = color(~phase[4:1], 16'heb23);
+            if ((v == 17 && (u == 10 || u == 15)) ||
+                (v == 18 && (u == 9 || u == 16)) ||
+                (v == 19 && ((u >= 8 && u <= 9) || (u >= 16 && u <= 18))))
+                pixel_bit = color(~phase[4:1], 16'h10e6);
         end
     end
 
@@ -106,7 +108,7 @@ module aquarium (
             tft_sck <= sending && phase[0];
             if (!phase[0]) begin
                 tft_dc <= drawing || init_byte[8];
-                tft_mosi <= drawing ? pixel[~phase[4:1]] : init_byte[~phase[3:1]];
+                tft_mosi <= drawing ? pixel_bit : init_byte[~phase[3:1]];
             end
             phase <= phase + 1'b1;
             if ((state == CONFIGURE && address == 15 && &phase[3:0]) ||
