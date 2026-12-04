@@ -58,9 +58,9 @@ def display_track(codes, rate, display):
             end = max(start + 1, (block + 1) * rate // 50)
             peak = max(abs(x - 125) for x in codes[start:end])
             if display == "linear":
-                # Round normalized peak to 0..7 LEDs, filling from D0 to D6.
+                # Round normalized peak to 0..7 LEDs, filling from D6 toward D0.
                 level = max(level - 1, (7 * peak + 62) // 125)
-                masks.append((1 << level) - 1)
+                masks.append(((1 << level) - 1) << (7 - level))
                 continue
             # Immediate attack, decay at most one level per 20 ms.
             level = max(level - 1, (peak >= 6) + (peak >= 35) + (peak >= 85))
@@ -115,7 +115,7 @@ def main():
     parser.add_argument("wav", type=Path, help="PCM WAV, downmixed and peak-normalized")
     parser.add_argument("--slot", type=int, required=True, help="start selector (1–63)")
     parser.add_argument("--display", choices=DISPLAYS, default="letter",
-                        help="display animation (linear fills D0-D6, default: legacy letter A)")
+                        help="display animation (linear fills D6 toward D0, default: legacy letter A)")
     parser.add_argument("--normal", action="store_true", help="100 kHz with S2 OFF")
     parser.add_argument("-o", "--output", type=Path, required=True)
     args = parser.parse_args()
