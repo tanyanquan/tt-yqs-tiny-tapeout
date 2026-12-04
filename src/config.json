@@ -21,7 +21,7 @@
 
   "//": "Repair capacitance and transition using routed wire estimates.",
   "RUN_POST_GRT_DESIGN_REPAIR": true,
-  "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 160,
+  "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 110,
   "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 30,
   "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 25,
   "MAX_FANOUT_CONSTRAINT": 8,
