@@ -3,6 +3,8 @@
 `timescale 1ns/1ps
 
 module slot_boundary;
+    integer delay_ns = 35;
+    initial if ($value$plusargs("delay_ns=%d", delay_ns)) $display("MISO delay %0d ns", delay_ns);
     localparam FRAMES = 65760;
     reg [31:0] flash [0:FRAMES];  // Slot 62 through the stop word in slot 63.
     reg clk = 0, rst_n = 0, start = 0, miso = 0;
@@ -27,7 +29,7 @@ module slot_boundary;
     end
     always @(negedge sck)
         if (edges >= 32 && edges < 32*(FRAMES+2))
-            miso <= #35 flash[edges/32-1][31-edges%32];
+            miso <= #(delay_ns) flash[edges/32-1][31-edges%32];
 
     always @(negedge clk)
         if (rst_n && (oe !== 8'hfb || bus[7:4] !== 4'hf))
@@ -65,8 +67,8 @@ module slot_boundary;
             if (out !== 0 || cs_n !== 1 || sck !== 0 || edges != 32*(FRAMES+2))
                 $fatal(1, "Expected idle after stop with start still high");
         end
-        $display("PASS: slots 62 to 63, %0d PWM frames, %0d clocks, 35 ns MISO delay",
-                 FRAMES, FRAMES*80);
+        $display("PASS: slots 62 to 63, %0d PWM frames, %0d clocks, %0d ns MISO delay",
+                 FRAMES, FRAMES*80, delay_ns);
         $finish;
     end
 endmodule

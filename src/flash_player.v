@@ -23,7 +23,6 @@ module flash_player (
     reg previous_start, fast;
     reg [4:0] bit_index;
     reg [31:0] shift;
-    reg sampled_miso;
     reg [5:0] steve_index;
     wire [31:0] steve_record;
     steve_rom steve (.index(steve_index), .record(steve_record));
@@ -76,7 +75,6 @@ module flash_player (
             previous_start <= 1'b1; // A cue held through reset must be released.
             bit_index <= 5'd31;
             shift <= 32'd0;
-            sampled_miso <= 1'b0;
             fast <= 1'b0;
             steve_index <= 6'd0;
         end else if (ce) begin
@@ -89,10 +87,9 @@ module flash_player (
                 fast <= double_speed;
             end else if (shifting) begin
                 sclk <= !sclk;
-                if (!sclk) begin
-                    sampled_miso <= miso; // Rising edge.
-                end else begin
-                    shift <= {shift[30:0], sampled_miso}; // Change MOSI on falling edge.
+                // Capture the bit launched by the previous SCK fall.
+                if (sclk) begin
+                    shift <= {shift[30:0], miso}; // Change MOSI on falling edge.
                     bit_index <= bit_index - 1'b1; // Wrap to 31 for the next word.
                     if (bit_index == 0)
                         state <= (state == COMMAND) ? RECEIVE : READY;

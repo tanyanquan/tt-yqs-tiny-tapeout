@@ -115,7 +115,7 @@ module arty_top #(
 `endif
 
     // Flash changes MISO on the falling serial clock edge. Two fabric clocks
-    // take 25 ns of the 62.5 ns available before the next sampling edge.
+    // take 25 ns of the 125 ns available before the next sampling edge.
     (* ASYNC_REG = "TRUE" *) reg miso_meta, miso_sync;
     always @(posedge clk80) begin
         miso_meta <= miso;

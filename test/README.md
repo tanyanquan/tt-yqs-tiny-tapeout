@@ -46,7 +46,7 @@ This RTL test needs only Python 3.11 and Icarus Verilog. Run it separately from 
 python test/slot_boundary.py
 ```
 
-The runner generates a repeatable 44.1 kHz PCM waveform, encodes it with the production 200 kHz encoder and starts a single SPI read at `0xF80000`. The flash model delays MISO by 35 ns after falling SCK. The test checks the audio pin and the encoded spinner against its 100 ms step schedule for all 5,260,800 clocks of the 65,760 frames, including 224 frames beyond the slot boundary at `0xFC0000`. It also checks output enables, chip selects, the read length and return to idle with start held high. Temporary files are removed after the run.
+The runner generates a repeatable 44.1 kHz PCM waveform, encodes it with the production 200 kHz encoder and starts a single SPI read at `0xF80000`. CI repeats the entire stream with MISO delayed by 1, 35 and 120 ns after falling SCK. The last case exercises capture beyond the rising edge. The test checks the audio pin and the encoded spinner against its 100 ms step schedule for all 5,260,800 clocks of the 65,760 frames, including 224 frames beyond the slot boundary at `0xFC0000`. It also checks output enables, chip selects, the read length and return to idle with start held high. Temporary files are removed after the run.
 
 ## What the RTL tests verify
 
@@ -63,7 +63,7 @@ The testbench drives one 16 MHz project clock. A simulated mode-0 SPI NOR accept
 | `mixed_records_at_16mhz` | Notes, rests and PWM share one transaction. Repeated 0% and 100% frames, one-clock pulses and the 160/161 width boundary exercise the decoder. A zero-width PWM frame continues playback. |
 | `erased_invalid_and_reset` | Empty, erased and malformed records stop playback. Reset silences the chip mid-address and mid-note. Start held through reset needs a new edge. Deselecting the project releases the bidirectional drivers. |
 
-The 35 ns delay is a simulated response at the ASIC pins. It does not establish the board's timing margin. The [Arty tests](../fpga/README.md#run-the-pin-tests) cover the separate FPGA wrapper and its MISO synchronizer.
+These simulated pin delays do not establish the board's timing margin. The [Arty tests](../fpga/README.md#run-the-pin-tests) cover the separate FPGA wrapper and its MISO synchronizer.
 
 ## Run the gate-level regression
 

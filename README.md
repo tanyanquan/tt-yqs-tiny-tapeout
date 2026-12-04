@@ -157,7 +157,7 @@ The [project metadata](info.yaml) specifies one GF180 tile and a 16 MHz clock. T
 2. Use [project 6783](https://app.tinytapeout.com/projects/6783) to [submit a passing revision](https://tinytapeout.com/guides/workshop/submit-your-design/). Pushing to GitHub alone does not update the shuttle.
 3. After integration, compare the [GF26d shuttle commit record](https://github.com/TinyTapeout/tinytapeout-gf-26d/blob/main/projects/tt_um_tanyanquan_le_poisson_steve/commit_id.json) with the selected revision. On physical hardware, check Steve first, then both flash scores and a sustained 200 kHz recording through the actual Pmods.
 
-At 8 MHz SPI the entire path has **62.5 ns** from the falling SCK launch to the next MISO sample, including the chip’s output and input paths, board traces, flash response and register setup time. The [35 ns simulated delay](test/README.md#what-the-rtl-tests-verify) exercises the player. Measuring the complete path requires the fabricated chip and Pmod.
+At 8 MHz SPI the player captures MISO on the 16 MHz clock edge that drives SCK low. This gives **125 ns** from the previous falling-edge launch, including output and input paths, board traces, flash response and setup time. The next bit must arrive after the capture hold interval. The [delay sweep](test/README.md#what-the-rtl-tests-verify) checks digital behaviour. Physical setup and hold margins still require board and silicon validation.
 
 ## Silicon art
 

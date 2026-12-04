@@ -29,7 +29,8 @@ def main():
              ROOT / "test" / "slot_boundary.sv", *(ROOT / "src" / name for name in rtl)],
             cwd=tmp, check=True,
         )
-        subprocess.run(["vvp", "sim.vvp"], cwd=tmp, check=True)
+        for delay in (1, 35, 120):
+            subprocess.run(["vvp", "sim.vvp", f"+delay_ns={delay}"], cwd=tmp, check=True)
 
 
 if __name__ == "__main__":
