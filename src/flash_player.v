@@ -58,6 +58,18 @@ module flash_player (
     wire step = pwm || (&phase);
     wire event_ends = step && (ticks_left == 0) && (units_left == 16'd1);
     wire take_record = (state == READY) && (!active_event || event_ends);
+`ifdef STEVE_GF180_LOAD11
+    // Only the record-load branch consumes load_period. Bit 11 is record[27]
+    // unless a bitmap forces it low. Drive both reload muxes with one X2 cell.
+    wire load11_n;
+    (* keep *) gf180mcu_fd_sc_mcu7t5v0__oai211_2 pitch_load11 (
+        .A1(select_n && steve_record[27]), .A2(!select_n && shift[27]),
+        .B(take_record), .C(!bitmap), .ZN(load11_n)
+    );
+    wire [12:0] load_period = {next_period[12], !load11_n, next_period[10:0]};
+`else
+    wire [12:0] load_period = next_period;
+`endif
     wire cue = (state == IDLE) && start && !previous_start;
     wire shifting = (state == COMMAND) || (state == RECEIVE);
     wire [7:0] tick_reload = fast ? 8'd79 : 8'd159;
@@ -131,8 +143,8 @@ module flash_player (
                 segments <= stop_record ? 7'd0 : (bitmap ? shift[31:25] : note_segments);
                 sounding <= next_sound;
                 audio <= !stop_record && next_sound && (next_period != 0);
-                half_period <= next_period;
-                half_left <= next_period;
+                half_period <= load_period;
+                half_left <= load_period;
                 units_left <= next_units;
                 ticks_left <= tick_reload;
             end else if (active_event && !step) begin
