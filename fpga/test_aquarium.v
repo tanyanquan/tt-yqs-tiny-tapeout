@@ -121,6 +121,9 @@ module test_aquarium;
                         if (dy >= 4) dy = 7 - dy;
                     end
                     sx = pixel % 160 - dx;
+                    // On the return swim, reflect the fish within columns
+                    // 8..91. The sand and kelp checks use screen coordinates.
+                    if (frame % 128 >= 64) sx = 99 - sx;
                     sy = pixel / 160 - dy;
                     rgb = {high_byte, shift};
                     // Check both sides of every edge, including the first

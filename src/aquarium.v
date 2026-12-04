@@ -52,7 +52,10 @@ module aquarium (
     wire [1:0] bob = frame[3:2] ^ {2{frame[4]}};
     wire [7:0] local_x = x - {2'b00, swim_phase};
     wire [6:0] local_y = y - {5'b0, bob};
-    wire [5:0] u = local_x[7:2];
+    // The sprite spans columns 2..22. Reflect only its local coordinate
+    // about column 12 on the return leg, leaving the tank stationary.
+    wire [5:0] sprite_col = local_x[7:2];
+    wire [5:0] u = frame[6] ? 6'd24 - sprite_col : sprite_col;
     wire [4:0] v = local_y[6:2];
     // Select the transmitted bit of each constant before compositing.
     function automatic color(input [3:0] bit_index, input [15:0] rgb);
