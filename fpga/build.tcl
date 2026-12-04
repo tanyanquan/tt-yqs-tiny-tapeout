@@ -2,9 +2,11 @@
 # vivado -mode batch -source fpga/build.tcl -tclargs 35T
 # vivado -mode batch -source fpga/build.tcl -tclargs 100T
 # vivado -mode batch -source fpga/build.tcl -tclargs 100T muselab onboard
-set onboard [expr {$argc >= 3}]
-if {$argc < 1 || ($onboard && [lindex $argv 2] ne "onboard")} {
-    error "Usage: build.tcl 35T|100T ?dip|muselab? ?onboard ?scores ...??"
+# vivado -mode batch -source fpga/build.tcl -tclargs 100T muselab aquarium
+set aquarium [expr {[lindex $argv 2] eq "aquarium"}]
+set onboard [expr {[lindex $argv 2] eq "onboard"}]
+if {$argc < 1 || ($argc >= 3 && !$onboard && !$aquarium)} {
+    error "Usage: build.tcl 35T|100T ?dip|muselab? ?onboard ?scores ...?? or build.tcl 100T muselab aquarium"
 }
 set variant [string toupper [lindex $argv 0]]
 switch -- $variant {
@@ -26,7 +28,12 @@ if {$argc >= 2} {
     set use_dip 1
     append out -$profile
 }
-if {$onboard} {
+if {$aquarium} {
+    if {$variant ne "100T" || !$muselab || $argc != 3} {
+        error "The bitstream-only aquarium build requires exactly: 100T muselab aquarium"
+    }
+    append out -aquarium
+} elseif {$onboard} {
     if {$variant ne "100T"} {
         error "Onboard flash is supported on the Arty A7-100T."
     }
@@ -52,9 +59,14 @@ if {$onboard} {
 create_project -in_memory -part $part
 read_verilog [list [file join $here ../src/steve_rom.v] [file join $here ../src/flash_player.v] [file join $here arty_top.v]]
 read_xdc [file join $here arty_a7.xdc]
-if {$onboard} {
+if {$onboard || $aquarium} {
     set synth_options [list -verilog_define ARTY_ONBOARD_FLASH]
     read_xdc [file join $here onboard.xdc]
+    if {$aquarium} {
+        lappend synth_options -verilog_define ARTY_AQUARIUM
+        read_verilog [file join $here aquarium.v]
+        read_xdc [file join $here aquarium.xdc]
+    }
 } else {
     set synth_options {}
     read_xdc [file join $here jd.xdc]

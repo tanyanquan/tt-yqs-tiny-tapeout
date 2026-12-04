@@ -9,6 +9,12 @@ module arty_top #(
     input  wire [7:0] jb,
     output wire       ja7_audio,
     output wire [7:0] jc,
+`ifdef ARTY_AQUARIUM
+    output wire       tft_cs_n,
+    output wire       tft_mosi,
+    output wire       tft_sck,
+    output wire       tft_dc,
+`endif
 `ifdef ARTY_ONBOARD_FLASH
     output wire       qspi_cs,
     inout  wire [3:0] qspi_dq
@@ -126,6 +132,14 @@ module arty_top #(
     wire [7:0] led_on = {ja7_audio, segments};
     // MuseLab D0-D3 occupy JC7-JC10. All eight LEDs light on a low pin.
     assign jc = MUSELAB_PMODS ? ~{led_on[3:0], led_on[7:4]} : led_on;
+
+`ifdef ARTY_AQUARIUM
+    aquarium display (
+        .clk(clk80), .ce(ce), .rst_n(rst_n), .singing(|segments),
+        .tft_cs_n(tft_cs_n), .tft_mosi(tft_mosi),
+        .tft_sck(tft_sck), .tft_dc(tft_dc)
+    );
+`endif
 
     flash_player player (
         .clk(clk80), .rst_n(rst_n), .ce(ce),

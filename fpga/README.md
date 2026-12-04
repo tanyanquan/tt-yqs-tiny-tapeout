@@ -1,5 +1,7 @@
 # Play Steve on an Arty A7
 
+**Experimental [aquarium build](AQUARIUM.md)** for the A7-100T uses the onboard flash and a MuseLab ILI9341 display on JD. Follow its separate wiring instructions before connecting the display.
+
 The FPGA runs the [same player and score ROM as the ASIC](../src/). Slot 0 always plays the eight-bar melody without reading flash. Choose a build based on where you want to store additional songs.
 
 | Build | Board | Flash source | External slots |
