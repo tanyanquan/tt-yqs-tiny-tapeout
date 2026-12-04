@@ -1,34 +1,33 @@
-# Steve's aquarium on the Arty A7-100T
+# Steve on the MuseLab 0.96-inch ST7735S
 
-This experimental JTAG build uses JD for a MuseLab PMOD-TFTLCD v1.1. The display runs as soon as reset is released. Steve swims, blinks and opens his mouth when the player shows a nonblank note or animation mask. The mouth samples the seven display bits once per frame, so it can miss brief events. It does not measure loudness.
+This branch uses 160×80 RGB565 pixels, a 40×20 grid of 4×4 blocks and two rising bubbles. It keeps the same audio player, on-chip score, external songs and seven-segment option. The display stores the image. The circuit computes just the color bit due on MOSI. At 4 MHz a frame takes (160 × 80 × 16 + 8) / 4,000,000 = 51.202 ms. The 32-frame swim loop lasts about 1.64 seconds. Steve samples the seven display bits once per frame to open his mouth.
 
-The [existing player](../src/flash_player.v) still reads the built-in tune or the Arty's onboard flash. The display runs independently of playback. An audio Pmod is optional. No external QSPI Pmod is needed. This JTAG target builds no flash image. The experimental ASIC now shares the display RTL. See the [ASIC reset selection](../docs/info.md). The submitted revision is unchanged.
+## Wiring with the power disconnected
 
-## Connect only the display header
+Use short individual jumpers until the exact module revision and orientation have been checked. The two J2 connectors below belong to different boards with different numbering conventions. Identify the LCD reset contact with a continuity test to **LCD J1 pin 6**. The [LCD schematic](https://github.com/wuxx/icesugar/blob/master/schematic/pmod-lcd-0.96-v1.0.pdf) shows it opposite SCK, but the [reference constraints](https://github.com/wuxx/icesugar/blob/master/src/basic/verilog/pmod-lcd-0.96/top.pcf) say Pmod position 9, opposite D/C. Do not assume a direct stack works.
 
-Disconnect power. Remove any QSPI Pmod from JD. Use jumpers to **J2 only** on the TFT board. Leave the entire J3 touch connector clear of the Arty, including adjacent Pmod ports. Check the square pin-1 pad, ground and 3V3 positions on the actual board before powering it. The MuseLab schematic numbers the second row in reverse order. **J2 pin 10 is opposite J2 pin 3** and corresponds to Arty JD9.
+| Signal | TT output | TT Audio v1.0 J2 downstream | Arty JD | LCD J2 schematic label |
+| --- | --- | --- | --- | --- |
+| CS# | 0 | 1 | JD1 (D4) | 12 |
+| MOSI | 1 | 2 | JD2 (D3) | 11 |
+| D/C | 2 | 3 | JD3 (F4) | 10 |
+| SCK | 3 | 4 | JD4 (F3) | 9 |
+| RESET# | 6 | 9 | JD9 (H2) | 4, verify on module |
+| Ground | GND | 5 or 11 | JD5 or JD11 | 5 or 8 |
+| Supply | 3V3 | 6 or 12 | JD6 or JD12 | 6 or 7 |
 
-| Arty contact | FPGA pin | MuseLab J2 schematic pin | Function |
-| --- | --- | --- | --- |
-| JD1 | D4 | 1 | TFT_SPI_CS, active low |
-| JD2 | D3 | 2 | TFT_SPI_MOSI |
-| JD4 | F3 | 4 | TFT_SPI_CLK |
-| JD9 | H2 | 10 | TFT_RS, 0 command and 1 data |
-| JD5 / JD11 | GND | 5 / 8 | Ground |
-| JD6 / JD12 | 3V3 | 6 / 7 | Module and backlight supply |
+**Tiny Tapeout** — The Audio Pmod input uses output 7 as PWM. J2 forwards outputs 0–6 and pulls position 10 high through R4 (1 kΩ). Leave J2 pin 10 disconnected. If the LCD expects reset there, a direct stack cannot pulse reset. Use the table above to route reset separately. No passive splitter is needed when the pass-through header is populated. Verify backlight current and supply capacity. The flash module stays on the bidirectional port. Select LCD mode with [the reset switches](../docs/info.md#experimental-aquarium-mode) before playback. To use conventional seven-segment mode again, disconnect the LCD with power off and reset with all switches off.
 
-The schematic ties RESET high and leaves SDO unconnected. The FPGA cannot read the controller ID or detect a missing display. Verify the actual module revision and backlight current against the 3.3 V supply budget. Physical orientation, colors, power and reliable operation with jumper wires still need a bench test.
-
-Leave the [MuseLab switch Pmod on JB](README.md). JA audio and JC LEDs can stay connected. With the switches off, load the following bitstream via **Program Device** in Vivado Hardware Manager. A power cycle restores the existing boot image.
+**Arty A7-100T** — This JTAG-only target always enables the LCD. Keep the MuseLab switches on JB, optional speaker on JA and LEDs on JC. Remove any external QSPI Pmod from JD. Slots 16–63 read the onboard flash. BTN1 resets both controller and player. With all DIP switches off, raise S1 for the on-chip tune. For a previously installed 200 kHz recording in slot 24, lower S1, set S2, S6 and S7, then raise S1. No image or recording is written to flash by this build.
 
 ```sh
 vivado -mode batch -source fpga/build.tcl -tclargs 100T muselab aquarium
-# build/arty-flash-100T-muselab-aquarium/arty-100T.bit
+# build/arty-flash-100T-muselab-st7735/arty-100T.bit
 ```
 
-- The first complete picture should arrive about 0.61 seconds after reset release. BTN1 restarts the player and LCD initialization.
-- Raise S1 alone for the built-in eight bars. Lower S1 before changing songs or cueing again.
-- If the onboard flash already contains the 200 kHz bubble recording starting at slot 24, set S2, S6 and S7, then raise S1. This build supplies no recording and writes no flash.
+## Startup and hardware limitations
+
+The controller holds hardware reset low for 51.2 ms. Blank scans give 153.6 ms after release, software reset and sleep-out. It sets 16-bit color, MADCTL 0x78, inversion and display on, then columns 1–160 and rows 26–105. After another pause it issues RAMWR before each frame. Expect a first complete picture after 0.72 seconds. This is a minimal bring-up sequence. It omits the [reference](https://github.com/wuxx/icesugar/blob/master/src/basic/verilog/pmod-lcd-0.96/gen_init_hex.py) frame-rate, power and gamma tables. Verify panel startup, colors, offsets, rotation, contrast and backlight on hardware. The write-only interface cannot detect a missing panel.
 
 ## Check the serial output
 
@@ -45,38 +44,3 @@ python fpga/preview_aquarium.py
 iverilog -g2012 -DARTY_ONBOARD_FLASH -DARTY_AQUARIUM -s test_arty_onboard -o build/test_combined fpga/test_arty_onboard.v fpga/test_arty_pmods.v fpga/arty_top.v src/aquarium.v src/flash_player.v src/steve_rom.v
 vvp build/test_combined
 ```
-
-The [controller](../src/aquarium.v) uses the player's 16 MHz enable to drive 8 MHz SPI mode 0. Three blank scans provide 153.6 ms each at power-up, after software reset and after sleep-out. The [ILI9341](https://www.olimex.com/Products/ARM/ST/STM32-LCD/resources/ILI9341.pdf) stores the image. Verilog generates one RGB565 pixel at a time from 8×8 blocks. A 320×240 frame takes 1,228,800 data bits plus an 8-bit RAMWR command, about 6.51 frames/s. The GIF reconstructs SPI bytes in write order. It cannot model panel scanning, tearing, hardware rotation or color order.
-
-## What would fit on GF180?
-
-The [original area harness](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/tree/295d65b/fpga) exposes four extra outputs for synthesis only. It keeps the LCD logic observable and ties its enable high for a 16 MHz ASIC clock. It does not solve pin sharing with an external flash module. Reproduce at commit `295d65b` from the repository root with a local copy of the GF180MCU 7-track library, Yosys and ABC.
-
-```sh
-python fpga/measure_aquarium.py build/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib --yosys yowasp-yosys
-```
-
-| Yosys 0.71, typical 3.30 V, 25 °C | Mapped logic | Change from player |
-| --- | ---: | ---: |
-| Existing player | 20,492 µm² | — |
-| Player and aquarium | 30,834 µm² | +50.5% |
-| Built-in song only and aquarium, slot fixed to 0 | 24,084 µm² | +17.5% |
-
-The last row lets synthesis remove unused logic. It is a separate measurement, with no change to the FPGA's song choices. Small differences between synthesis runs are normal. These numbers exclude the 486 µm² fish artwork, physical cells and routing overhead. The [existing single-tile layout](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47360096698) used 65.4% of a 51,967 µm² core after implementation. On this branch the same command measures just the integrated ASIC top. These historical estimates predate the experimental ASIC integration. The branch now builds the full player and one display with a reset-selected output mux.
-
-## One-tile physical results
-
-This branch omits the pinless Metal4 artwork. The animated LCD fish, QSPI playback, PWM, built-in ROM, seven-segment option and 16 MHz target remain. Every row used a 1×1 GF180 tile. The counts below are failing pins in the worst slew corner, including both drivers and receivers.
-
-| Run | Change | Utilization | Failing pins | Worst slew |
-| --- | --- | ---: | ---: | ---: |
-| [416d84e](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47387742791) | Remove physical artwork | 89.17% | 61 | 6.029 ns |
-| [09c2903](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47389477336) | Smaller clock buffers and 160 µm signal repair | 85.73% | 3 | 3.689 ns |
-| [58c4d74](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47390761637) | Increase repair margin to 40% | 90.05% | 37 | 7.977 ns |
-| [d8bfde9](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47391814882) | Restore 35% margin and exclude minimum-drive OAI211 | 87.09% | 78 | 7.266 ns |
-| [d735e9c](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47392958520) | Restore original cell set and use 30% margin | 83.69% | 3 | 3.408 ns |
-| [9d181c1](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47394258589) | Shorten repair threshold to 110 µm | 84.60% | 3 | 3.097 ns |
-
-The [100 µm trial](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47395503419) increased the worst-corner count to six. The branch restores the 110 µm settings. These thresholds guide the router. The final maximum slew limit stays at 3 ns throughout.
-
-At 110 µm the layout had zero routing DRC and LVS errors, with +8.265 ns setup slack and +0.446 ns hold slack. One net from `_2237_/ZN` to `_2238_/A2` and `_2314_/C` transitioned in 3.096661 ns in the max-RC, slow, 125 °C, 3.00 V corner. Cell names are specific to this build. The routed logic passed local Yosys equivalence including a negative control. The failing electrical check blocked the normal downstream precheck, gate-level test and CI equivalence jobs. Do not submit this layout.

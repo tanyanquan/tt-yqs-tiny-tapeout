@@ -2,7 +2,9 @@
 
 With the 16 MHz clock running, hold reset low with only switches S4, S6 and S8 high (`ui_in = 0xA8`). Keep them stable through reset release. Then select any slot and speed as usual before raising S1. Any other reset pattern restores the seven-segment display. In aquarium mode the LCD replaces the seven-segment signals. Audio on output 7 and the QSPI Pmod on the bidirectional header remain available, including all 64 slot choices.
 
-With power off, jumper MuseLab PMOD-TFTLCD v1.1 J2 pins 1, 2, 4 and 10 to outputs 0 (CS#), 1 (MOSI), 3 (SCK) and 6 (D/C) respectively. Use 3.3 V and common ground. Leave J3 touch disconnected. Use jumpers to split out audio if needed. Disable the onboard digit if possible. The LCD receives an 8 MHz write-only SPI stream. Expect the first full frame about 0.61 seconds after reset. The mouth samples the note or animation mask each frame. Physical wiring and panel behavior are unverified.
+Use a MuseLab 0.96-inch ST7735S display with individual jumpers. Outputs 0, 1, 2, 3 and 6 drive CS#, MOSI, D/C, SCK and RESET# respectively. Outputs 4 and 5 stay low. Output 7 still drives the Audio Pmod. On the TT Audio Pmod v1.0 downstream header J2 use pins 1–4 and 9 for these five signals. Pin 10 is pulled high through 1 kΩ. Do not connect it to reset. Power off before wiring, use 3.3 V and common ground, and check the actual LCD reset contact by continuity to the panel connector J1 pin 6. The schematic and reference pin assignment disagree. Use the [wiring table](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/blob/experiment/steve-aquarium-st7735/fpga/AQUARIUM.md).
+
+The LCD receives a 4 MHz mode-0 SPI stream. The first complete frame takes approximately 0.72 seconds from reset release. Each following frame takes 51.202 ms. The mouth samples the note or animation mask at the start of each frame. The shortened startup sequence and physical module are unverified.
 
 ## How it works
 

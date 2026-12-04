@@ -17,10 +17,10 @@ FIELDS = {
     "half_period": 13, "shift": 32, "ticks_left": 8, "units_left": 16,
 }
 PLAYER_BITS = sum(FIELDS.values()) + 4
-DISPLAY_FIELDS = {"state": 3, "phase": 5, "x": 9, "y": 8, "frame": 5, "mouth": 1}
+DISPLAY_FIELDS = {"state": 4, "phase": 6, "x": 8, "y": 7, "frame": 5, "mouth": 1}
 DISPLAY_BITS = sum(DISPLAY_FIELDS.values())
 DISPLAY_END = PLAYER_BITS + DISPLAY_BITS
-TFT = ("tft_cs_n", "tft_sck", "tft_mosi", "tft_dc")
+TFT = ("tft_cs_n", "tft_sck", "tft_mosi", "tft_dc", "tft_rst_n")
 TOP_FIELDS = ("flash_clk", "start_sync", "start_meta", "aquarium_mode", *TFT)
 TOP_BITS = DISPLAY_END + len(TOP_FIELDS)
 
@@ -45,6 +45,7 @@ def reference():
                       "assign probe = {" + ", ".join(DISPLAY_FIELDS) + "};\nendmodule")
     rtl = Path("src/project.v").read_text()
     rtl = replace(rtl, f"module {TOP} (", f"module gold (output [{TOP_BITS-1}:0] probe,")
+    rtl = replace(rtl, "(* keep *) ttgf_le_poisson_steve_art fish_art ();", "")
     rtl = replace(rtl, "flash_player player (",
                   f"flash_player player (.probe(probe[{PLAYER_BITS-1}:0]),")
     rtl = replace(rtl, "aquarium display (",
@@ -56,6 +57,7 @@ def reference():
 
 
 def implementation(net):
+    net = replace(net, "ttgf_le_poisson_steve_art fish_art ();", "")
     net = re.sub(rf" {LIB}__(?:fill\w*|endcap) [^;]*;", "", net)
     net = re.sub(r",\s*\.(?:VDD|VNW)\(VPWR\)|,\s*\.(?:VSS|VPW)\(VGND\)", "", net)
     net = re.sub(r"\s+(?:VPWR|VGND),| inout (?:VPWR|VGND);", "", net)
@@ -71,10 +73,10 @@ def implementation(net):
     # The display FSM retains its binary RTL encoding (fsm_encoding="none").
     # Yosys can keep the drawing coordinates and initialization address
     # instead of the equivalent scan-counter names after flattening.
-    aliases = {("phase", 4): "address[0]"}
+    aliases = {("phase", 5): "address[0]"}
     aliases.update({("x", i): f"address[{i+1}]" for i in range(3)})
-    aliases.update({("x", i): f"col[{i-3}]" for i in range(3, 9)})
-    aliases.update({("y", i): f"row[{i-3}]" for i in range(3, 8)})
+    aliases.update({("x", i): f"col[{i-2}]" for i in range(3, 8)})
+    aliases.update({("y", i): f"row[{i-2}]" for i in range(2, 7)})
     for name, width in DISPLAY_FIELDS.items():
         for i in reversed(range(width)):
             suffix = f"[{i}]" if width > 1 else ""
@@ -129,7 +131,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     submission = args.artifact / "tt_submission"
     print("Artifact commit:", json.loads((submission / "commit_id.json").read_text())["commit"])
-    for name in ("aquarium.v", "flash_player.v", "project.v", "steve_rom.v"):
+    for name in ("aquarium.v", "flash_player.v", "project.v", "steve_rom.v", "ttgf_le_poisson_steve_art.v"):
         if (args.artifact / "src" / name).read_bytes() != (Path("src") / name).read_bytes():
             raise SystemExit(f"Stale artifact: {name} differs")
     OUT.mkdir(parents=True, exist_ok=True)

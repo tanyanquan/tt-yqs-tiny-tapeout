@@ -2,7 +2,7 @@
 from pathlib import Path
 from PIL import Image
 
-SIZE = (320, 240)
+SIZE = (160, 80)
 BYTES = 2 * SIZE[0] * SIZE[1]
 
 
@@ -21,7 +21,7 @@ if __name__ == "__main__":
     if not images:
         raise ValueError("Empty SPI capture")
     # GIF delays are in units of 10 ms. Carry fractional ticks across frames.
-    times = [round(i * 15.3601) * 10 for i in range(len(images) + 1)]
+    times = [round(i * 5.1202) * 10 for i in range(len(images) + 1)]
     images[0].save("build/aquarium.gif", save_all=True, append_images=images[1:],
                    duration=[b - a for a, b in zip(times, times[1:])], loop=0)
     print(f"Decoded {len(images)} frames into build/aquarium.gif")

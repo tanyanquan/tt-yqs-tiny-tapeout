@@ -32,7 +32,7 @@ if {$aquarium} {
     if {$variant ne "100T" || !$muselab || $argc != 3} {
         error "The bitstream-only aquarium build requires exactly: 100T muselab aquarium"
     }
-    append out -aquarium
+    append out -st7735
 } elseif {$onboard} {
     if {$variant ne "100T"} {
         error "Onboard flash is supported on the Arty A7-100T."
@@ -76,6 +76,7 @@ opt_design
 place_design
 route_design
 report_drc -file [file join $out drc.rpt]
+if {$aquarium} { report_io -file [file join $out io.rpt] }
 report_utilization -file [file join $out utilization.rpt]
 report_timing_summary -file [file join $out timing.rpt]
 foreach delay_type {max min} {

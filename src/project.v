@@ -25,6 +25,8 @@ module tt_um_tanyanquan_le_poisson_steve (
           start_sync <= start_meta;
   end
 
+  (* keep *) ttgf_le_poisson_steve_art fish_art ();
+
   wire flash_cs_n, flash_clk, flash_mosi;
   flash_player player (
       .clk(clk), .rst_n(rst_n), .ce(1'b1),
@@ -38,14 +40,14 @@ module tt_um_tanyanquan_le_poisson_steve (
   always @(posedge clk)
       if (!rst_n) aquarium_mode <= (ui_in == 8'ha8);
 
-  wire tft_dc, tft_sck, tft_mosi, tft_cs_n;
+  wire tft_rst_n, tft_dc, tft_sck, tft_mosi, tft_cs_n;
   aquarium display (
       .clk(clk), .ce(1'b1), .rst_n(rst_n && aquarium_mode),
-      .singing(|segments), .tft_dc(tft_dc), .tft_sck(tft_sck),
+      .singing(|segments), .tft_rst_n(tft_rst_n), .tft_dc(tft_dc), .tft_sck(tft_sck),
       .tft_mosi(tft_mosi), .tft_cs_n(tft_cs_n)
   );
-  // J2 display rows follow the output Pmod. Audio and QSPI stay independent.
-  assign uo_out = {audio, aquarium_mode ? {tft_dc, 2'b00, tft_sck, 1'b0, tft_mosi, tft_cs_n} : segments};
+  // Use a jumper for the reset output on the Audio Pmod pass-through. Audio and QSPI stay independent.
+  assign uo_out = {audio, aquarium_mode ? {tft_rst_n, 2'b00, tft_sck, tft_dc, tft_mosi, tft_cs_n} : segments};
   // Both PSRAMs are deselected. Drive flash /WP and /HOLD high for standard SPI.
   assign uio_out = {4'hf, flash_clk, 1'b0, flash_mosi, flash_cs_n};
   assign uio_oe  = ena ? 8'hfb : 8'h00;

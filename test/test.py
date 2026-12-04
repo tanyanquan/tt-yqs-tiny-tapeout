@@ -566,7 +566,7 @@ async def aquarium_with_external_note(dut):
     dut.ui_in.value = 0
     await check_pitch(dut, 100)
     # Initial power-up pause. CS stays high and the LCD clock stays low.
-    assert int(dut.uo_out.value) & 0x3D == 1
+    assert int(dut.uo_out.value) & 0x79 == 1
     assert int(dut.uio_oe.value) == 0xFB
     await reset(dut)
     await start(dut, 0)

@@ -1,33 +1,37 @@
 `default_nettype none
-// Write-only ILI9341, SPI mode 0. One enable every 62.5 ns.
+// Write-only ST7735S, SPI mode 0. One enable every 62.5 ns.
 // The LCD keeps the picture. The only storage here is scan/animation state.
 module aquarium (
     input wire clk, ce, rst_n, singing,
-    output reg tft_cs_n, tft_sck, tft_mosi, tft_dc
+    output reg tft_cs_n, tft_sck, tft_mosi, tft_dc, tft_rst_n
 );
-    localparam POWER=0, RESET_LCD=1, WAKE=2, CONFIGURE=3, DRAW=4, RESTART=5;
-    (* fsm_encoding = "none" *) reg [2:0] state;
-    reg [4:0] phase; // two ticks per bit, 16 bits per pixel
-    reg [8:0] x;
-    reg [7:0] y;
+    // A scan is 160 * 80 * 64 enables, or 51.2 ms. Use blank scans for
+    // power-up and command delays instead of a second long counter.
+    localparam RESET_LCD=4, WAKE=7, CONFIGURE=10, RESTART=13, DRAW=14;
+    (* fsm_encoding = "none" *) reg [3:0] state;
+    reg [5:0] phase; // four enables per bit at 4 MHz
+    reg [7:0] x;
+    reg [6:0] y;
     reg [4:0] frame;
     reg mouth;
     wire origin = (x == 0 && y == 0);
-    wire [3:0] address = {x[2:0],phase[4]};
+    wire [3:0] address = {x[2:0],phase[5]};
     reg [8:0] init_byte; // {data/command, byte}
     always @* begin
+        // Minimal setup for the 160x80 glass. Landscape GRAM offsets +1,+26.
         case (address)
             0:  init_byte = 9'h03a; // COLMOD
-            1:  init_byte = 9'h155; // RGB565
+            1:  init_byte = 9'h105; // RGB565
             2:  init_byte = 9'h036; // MADCTL
-            3:  init_byte = 9'h168; // landscape, BGR
-            4:  init_byte = 9'h029; // DISPON
-            5:  init_byte = 9'h02a; // columns 0..319
+            3:  init_byte = 9'h178;
+            4:  init_byte = 9'h021; // INVON
+            5:  init_byte = 9'h029; // DISPON
+            6:  init_byte = 9'h02a; // columns 1..160
             8:  init_byte = 9'h101;
-            9:  init_byte = 9'h13f;
-            10: init_byte = 9'h02b; // pages 0..239
-            14: init_byte = 9'h1ef;
-            15: init_byte = 9'h02c; // RAMWR
+            10: init_byte = 9'h1a0;
+            11: init_byte = 9'h02b; // rows 26..105
+            13: init_byte = 9'h11a;
+            15: init_byte = 9'h169;
             default: init_byte = 9'h100;
         endcase
         case (state)
@@ -38,93 +42,87 @@ module aquarium (
         endcase
     end
 
-    // An 8x8 block is one pixel of the illustration. The fish has the
+    // A 4x4 block is one pixel of the illustration. The fish has the
     // silhouette and little legs of the metal artwork in macros/draw_fish.py.
-    wire [5:0] col = x[8:3];
-    wire [4:0] row = y[7:3];
+    wire [5:0] col = x[7:2];
+    wire [4:0] row = y[6:2];
     wire [3:0] swim = frame[3:0] ^ {4{frame[4]}};
     wire [5:0] u = col - {2'b0,swim};
     wire [4:0] v = row - {4'b0,frame[2]^frame[1]};
-    wire [4:0] rise = row + frame;
     // Select the transmitted bit of each constant before compositing.
     function automatic color(input [3:0] bit_index, input [15:0] rgb);
         color = rgb[bit_index];
     endfunction
     reg pixel_bit;
     always @* begin
-        // Water, sand, kelp and two staggered columns of bubbles.
-        pixel_bit = row < 8 ? color(~phase[4:1], 16'h0557) : row < 16 ? color(~phase[4:1], 16'h0434) : color(~phase[4:1], 16'h02f0);
-        if (row >= 27) pixel_bit = row == 27 ? color(~phase[4:1], 16'hfeaf) : color(~phase[4:1], 16'he50b);
-        if (row >= 21 && row < 28 && (col == 2 || col == 37))
-            pixel_bit = color(~phase[4:1], 16'h0590);
-        if (row >= 23 && row < 27 && (col == 3 || col == 36) && row[0])
-            pixel_bit = color(~phase[4:1], 16'h07b2);
-        if (row < 26 && ((col == 5 && rise[3:0] == 0) ||
-                         (col == 33 && rise[3:0] == 8)))
-            pixel_bit = color(~phase[4:1], 16'hbfff);
+        // Two bubbles, half a cycle apart. Compare against a descending
+        // coordinate instead of adding a phase offset to every row.
+        pixel_bit = color(~phase[5:2], 16'h0557);
+        if ((col == 3 && row == {1'b0, ~frame[3:0]}) ||
+            (col == 36 && row == {1'b0, frame[3], ~frame[2:0]}))
+            pixel_bit = color(~phase[5:2], 16'hbfff);
         if (u >= 2 && u < 23) begin
-            if ((v == 7 && u >= 12 && u <= 13) ||
-                (v == 8 && u >= 11 && u <= 14)) pixel_bit = color(~phase[4:1], 16'heb23);
-            if (u < 7 && (v == 13 || (u <= 4 && v >= 12 && v <= 14) ||
-                (u == 2 && (v == 11 || v == 15) && frame[0]))) pixel_bit = color(~phase[4:1], 16'heb23);
-            if ((v >= 9 && v <= 16 && u >= 9 && u <= 18) ||
-                (v >= 10 && v <= 15 && u >= 8 && u <= 20) ||
-                (v >= 11 && v <= 14 && u >= 7 && u <= 21) ||
-                (v == 13 && u >= 5))
-                pixel_bit = v == 9 ? color(~phase[4:1], 16'hfe26) : v >= 15 ? color(~phase[4:1], 16'hff18) : color(~phase[4:1], 16'hfc43);
-            if (v >= 10 && v <= 12 && u >= 16 && u <= 18)
-                pixel_bit = (u == 18 && v != 10) || frame == 15 ? color(~phase[4:1], 16'h10e6) : color(~phase[4:1], 16'hffff);
-            if (v == 13 && u >= 20) pixel_bit = color(~phase[4:1], 16'h10e6);
-            if (mouth && v == 14 && u >= 20 && u <= 21) pixel_bit = color(~phase[4:1], 16'hb10a);
-            if ((v == 13 || v == 14) && u >= 10 && u <= 12) pixel_bit = color(~phase[4:1], 16'heb23);
-            if ((v == 17 && (u == 10 || u == 15)) ||
-                (v == 18 && (u == 9 || u == 16)) ||
-                (v == 19 && ((u >= 8 && u <= 9) || (u >= 16 && u <= 18))))
-                pixel_bit = color(~phase[4:1], 16'h10e6);
+            if ((v == 3 && u >= 12 && u <= 13) ||
+                (v == 4 && u >= 11 && u <= 14)) pixel_bit = color(~phase[5:2], 16'heb23);
+            if (u < 7 && (v == 9 || (u <= 4 && v >= 8 && v <= 10) ||
+                (u == 2 && (v == 7 || v == 11) && frame[0]))) pixel_bit = color(~phase[5:2], 16'heb23);
+            if ((v >= 5 && v <= 12 && u >= 9 && u <= 18) ||
+                (v >= 6 && v <= 11 && u >= 8 && u <= 20) ||
+                (v >= 7 && v <= 10 && u >= 7 && u <= 21) ||
+                (v == 9 && u >= 5))
+                pixel_bit = v == 5 ? color(~phase[5:2], 16'hfe26) : v >= 11 ? color(~phase[5:2], 16'hff18) : color(~phase[5:2], 16'hfc43);
+            if (v >= 6 && v <= 8 && u >= 16 && u <= 18)
+                pixel_bit = (u == 18 && v != 6) || frame == 15 ? color(~phase[5:2], 16'h10e6) : color(~phase[5:2], 16'hffff);
+            if (v == 9 && u >= 20) pixel_bit = color(~phase[5:2], 16'h10e6);
+            if (mouth && v == 10 && u >= 20 && u <= 21) pixel_bit = color(~phase[5:2], 16'hb10a);
+            if ((v == 9 || v == 10) && u >= 10 && u <= 12) pixel_bit = color(~phase[5:2], 16'heb23);
+            if ((v == 13 && (u == 10 || u == 15)) ||
+                (v == 14 && (u == 9 || u == 16)) ||
+                (v == 15 && ((u >= 8 && u <= 9) || (u >= 16 && u <= 18))))
+                pixel_bit = color(~phase[5:2], 16'h10e6);
         end
     end
 
     wire drawing = state == DRAW;
-    wire sending = drawing || state == CONFIGURE || state == RESTART ||
-        ((state == RESET_LCD || state == WAKE) && origin && !phase[4]);
+    wire sending = drawing || state == RESTART ||
+        (state == CONFIGURE && y == 0 && x < 8) ||
+        ((state == RESET_LCD || state == WAKE) && origin && !phase[5]);
 
-    // Register every output. MOSI and D/C change on falling SCK only.
-    // A blank scan doubles as a 153.6 ms delay, including after SWRESET
-    // and SLPOUT. No separate long delay counter or derived clock.
+    // Register every output. Change MOSI and D/C at the falling SCK edge.
     always @(posedge clk) begin
         if (!rst_n) begin
-            state <= POWER;
+            state <= 0;
             phase <= 0;
             x <= 0;
             y <= 0;
             frame <= 0;
             mouth <= 0;
+            tft_rst_n <= 0;
             tft_cs_n <= 1;
             tft_sck <= 0;
             tft_mosi <= 0;
             tft_dc <= 0;
         end else if (ce) begin
+            tft_rst_n <= state != 0;
             tft_cs_n <= !sending;
-            tft_sck <= sending && phase[0];
-            if (!phase[0]) begin
+            tft_sck <= sending && phase[1];
+            if (phase[1:0] == 0) begin
                 tft_dc <= drawing || init_byte[8];
-                tft_mosi <= drawing ? pixel_bit : init_byte[~phase[3:1]];
+                tft_mosi <= drawing ? pixel_bit : init_byte[~phase[4:2]];
             end
             phase <= phase + 1'b1;
-            if ((state == CONFIGURE && address == 15 && &phase[3:0]) ||
-                (state == RESTART && phase == 15)) begin
+            if (state == RESTART && phase == 31) begin
                 state <= DRAW;
                 mouth <= singing;
                 phase <= 0;
-                x <= 0;
             end else if (&phase) begin
                 x <= x + 1'b1;
-                if (x == 319) begin
+                if (x == 159) begin
                     x <= 0;
                     y <= y + 1'b1;
-                    if (y == 239) begin
+                    if (y == 79) begin
                         y <= 0;
-                        state <= state + 1'b1;
+                        state <= drawing ? RESTART : state + 1'b1;
                         if (drawing) frame <= frame + 1'b1;
                     end
                 end

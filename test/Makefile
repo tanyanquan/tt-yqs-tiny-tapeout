@@ -36,6 +36,7 @@ endif
 COMPILE_ARGS 		+= -I$(SRC_DIR)
 
 # Include the testbench sources:
+VERILOG_SOURCES += $(SRC_DIR)/ttgf_le_poisson_steve_art.v
 VERILOG_SOURCES += tb.v
 TOPLEVEL = tb
 

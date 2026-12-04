@@ -14,6 +14,7 @@ module arty_top #(
     output wire       tft_mosi,
     output wire       tft_sck,
     output wire       tft_dc,
+    output wire       tft_rst_n,
 `endif
 `ifdef ARTY_ONBOARD_FLASH
     output wire       qspi_cs,
@@ -137,7 +138,7 @@ module arty_top #(
     aquarium display (
         .clk(clk80), .ce(ce), .rst_n(rst_n), .singing(|segments),
         .tft_cs_n(tft_cs_n), .tft_mosi(tft_mosi),
-        .tft_sck(tft_sck), .tft_dc(tft_dc)
+        .tft_sck(tft_sck), .tft_dc(tft_dc), .tft_rst_n(tft_rst_n)
     );
 `endif
 
