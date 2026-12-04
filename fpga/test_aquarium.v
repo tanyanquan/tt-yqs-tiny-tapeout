@@ -101,6 +101,12 @@ module test_aquarium;
                 else begin
                     if (pixel == 0 && {high_byte, shift} !== 16'h0557)
                         $fatal(1, "Expected sky blue in RGB565 wire order");
+                    if ((pixel == 72*160 && {high_byte, shift} !== 16'hfeaf) ||
+                        (pixel == 76*160 && {high_byte, shift} !== 16'he50b))
+                        $fatal(1, "Unexpected sand color in frame %0d", frame);
+                    if ((pixel == 52*160+4 && {high_byte, shift} !== 16'h0590) ||
+                        (pixel == 52*160+148 && {high_byte, shift} !== 16'h07b2))
+                        $fatal(1, "Missing kelp in frame %0d", frame);
                     // Change the input during drawing. Only the next frame should see it.
                     if (pixel == 0) singing = ~singing;
                     // Sample the same mouth cell as Steve moves one block right.

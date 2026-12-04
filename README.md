@@ -1,6 +1,6 @@
 # Le Poisson Steve on Tiny Tapeout
 
-**Experimental ST7735S aquarium.** This branch adds a 160×80 animated display, keeps all audio and flash modes, and restores the Metal4 artwork. See [wiring and simulation](fpga/AQUARIUM.md) and [ASIC reset selection](docs/info.md#experimental-aquarium-mode). Bench validation is pending. The submitted project is unchanged.
+**Experimental ST7735S aquarium.** This branch adds a 160×80 animated display, keeps all audio and flash modes, and trades the Metal4 artwork for on-screen seaweed and sand. See [wiring and simulation](fpga/AQUARIUM.md) and [ASIC reset selection](docs/info.md#experimental-aquarium-mode). Bench validation is pending. The submitted project is unchanged.
 
 A one-tile GF180 music player with a **16 MHz clock** and one audio pin. Slot 0 plays the [eight-bar vocal melody](score/lead.txt) of Tomo’s *Le Poisson Steve* as square waves. The lead starts immediately on E4, holds D4 across bars 4 and 5, then stops after 16 seconds. For a live demo, play the backing track separately and cue the chip on the opening note.
 
@@ -153,7 +153,7 @@ The decimal point shares the audio pin, so it can glow during recorded silence. 
 
 ## Verify a tapeout revision
 
-The [project metadata](info.yaml) specifies one GF180 tile and a 16 MHz clock. The [physical design configuration](src/config.json) constrains the clock to 62.5 ns. The ASIC uses the four Verilog files in `info.yaml` and the fish artwork macro. The Arty MMCM, switch debounce and boot-flash guard live in the FPGA wrapper.
+The [project metadata](info.yaml) specifies one GF180 tile and a 16 MHz clock. The [physical design configuration](src/config.json) constrains the clock to 62.5 ns. The ASIC uses the four Verilog files in `info.yaml` without the fish artwork macro. The Arty MMCM, switch debounce and boot-flash guard live in the FPGA wrapper.
 
 1. Check the [RTL regression](test/README.md), [GDS and precheck](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/workflows/gds.yaml) and [datasheet build](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/workflows/docs.yaml) for the **same commit**. Inspect `tt_submission/stats/metrics.csv` for utilization, setup and hold slack, and slew and capacitance violations across all corners.
 2. Use [project 6783](https://app.tinytapeout.com/projects/6783) to [submit a passing revision](https://tinytapeout.com/guides/workshop/submit-your-design/). Pushing to GitHub alone does not update the shuttle.
@@ -163,6 +163,6 @@ At 8 MHz SPI the player captures MISO on the 16 MHz clock edge that drives SCK l
 
 ## Silicon art
 
-The 27 × 18 µm Metal4 fish sits between the power stripes. [Artwork generator](macros/draw_fish.py)
+The 27 × 18 µm Metal4 fish is omitted on this experimental branch. The original artwork is preserved here for reference. [Artwork generator](macros/draw_fish.py)
 
 ![Metal4 fish with feet swimming toward an eighth note](macros/fish.png)

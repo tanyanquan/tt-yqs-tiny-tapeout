@@ -19,17 +19,6 @@
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
   "CLOCK_PERIOD": 62.5,
 
-  "IGNORE_DISCONNECTED_MODULES": ["ttgf_le_poisson_steve_art"],
-  "MACROS": {
-    "ttgf_le_poisson_steve_art": {
-      "gds": ["dir::../macros/ttgf_le_poisson_steve_art.gds"],
-      "lef": ["dir::../macros/ttgf_le_poisson_steve_art.lef"],
-      "instances": {
-        "fish_art": { "location": [183.48, 70], "orientation": "N" }
-      }
-    }
-  },
-
   "//": "Repair capacitance and transition using routed wire estimates.",
   "RUN_POST_GRT_DESIGN_REPAIR": true,
   "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 110,

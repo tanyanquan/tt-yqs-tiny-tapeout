@@ -1,6 +1,6 @@
 # Steve on the MuseLab 0.96-inch ST7735S
 
-This branch uses 160×80 RGB565 pixels, a 40×20 grid of 4×4 blocks and two rising bubbles. It keeps the same audio player, on-chip score, external songs and seven-segment option. The display stores the image. The circuit computes just the color bit due on MOSI. At 4 MHz a frame takes (160 × 80 × 16 + 8) / 4,000,000 = 51.202 ms. The 32-frame swim loop lasts about 1.64 seconds. Steve samples the seven display bits once per frame to open his mouth.
+This branch uses 160×80 RGB565 pixels, a 40×20 grid of 4×4 blocks and two rising bubbles. The three water colors, kelp and two sand bands are generated in logic. This branch omits the silicon artwork macro. It keeps the same audio player, on-chip score, external songs and seven-segment option. The display stores the image. The circuit computes just the color bit due on MOSI. At 4 MHz a frame takes (160 × 80 × 16 + 8) / 4,000,000 = 51.202 ms. The 32-frame swim loop lasts about 1.64 seconds. Steve samples the seven display bits once per frame to open his mouth.
 
 ## Wiring with the power disconnected
 

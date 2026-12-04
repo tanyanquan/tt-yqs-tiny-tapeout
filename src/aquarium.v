@@ -55,9 +55,16 @@ module aquarium (
     endfunction
     reg pixel_bit;
     always @* begin
-        // Two bubbles, half a cycle apart. Compare against a descending
-        // coordinate instead of adding a phase offset to every row.
-        pixel_bit = color(~phase[5:2], 16'h0557);
+        // Three water bands, a sunlit strip of sand and two kelp stalks.
+        pixel_bit = row < 8 ? color(~phase[5:2], 16'h0557) :
+                    row < 12 ? color(~phase[5:2], 16'h0434) : color(~phase[5:2], 16'h02f0);
+        if (row >= 18)
+            pixel_bit = row[0] ? color(~phase[5:2], 16'he50b) : color(~phase[5:2], 16'hfeaf);
+        if (row >= 12 && row < 18 && (col == 1 || col == 38))
+            pixel_bit = color(~phase[5:2], 16'h0590);
+        if (row >= 12 && row < 18 && row[0] && (col == 2 || col == 37))
+            pixel_bit = color(~phase[5:2], 16'h07b2);
+        // Two rising bubbles, half a cycle apart.
         if ((col == 3 && row == {1'b0, ~frame[3:0]}) ||
             (col == 36 && row == {1'b0, frame[3], ~frame[2:0]}))
             pixel_bit = color(~phase[5:2], 16'hbfff);
