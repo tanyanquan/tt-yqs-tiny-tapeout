@@ -1,5 +1,7 @@
 # Le Poisson Steve on Tiny Tapeout
 
+**Experimental one-tile aquarium, not ready for fabrication.** The [no-art run](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47394258589) placed and routed the combined player and LCD. One net still missed the 3 ns transition limit. See [physical results](fpga/AQUARIUM.md#one-tile-physical-results) and [reset selection and wiring](docs/info.md#experimental-aquarium-mode). The submitted project is unchanged.
+
 A one-tile GF180 music player with a **16 MHz clock** and one audio pin. Slot 0 plays the [eight-bar vocal melody](score/lead.txt) of Tomo’s *Le Poisson Steve* as square waves. The lead starts immediately on E4, holds D4 across bars 4 and 5, then stops after 16 seconds. For a live demo, play the backing track separately and cue the chip on the opening note.
 
 An optional 16 MiB QSPI Pmod adds 63 starting addresses for scores and full-range PWM recordings. The player recognizes each record automatically. Both formats use `uo_out[7]` and the same project clock.

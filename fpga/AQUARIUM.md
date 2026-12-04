@@ -63,3 +63,20 @@ python fpga/measure_aquarium.py build/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib 
 | Built-in song only and aquarium, slot fixed to 0 | 24,084 µm² | +17.5% |
 
 The last row lets synthesis remove unused logic. It is a separate measurement, with no change to the FPGA's song choices. Small differences between synthesis runs are normal. These numbers exclude the 486 µm² fish artwork, physical cells and routing overhead. The [existing single-tile layout](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47360096698) used 65.4% of a 51,967 µm² core after implementation. On this branch the same command measures just the integrated ASIC top. These historical estimates predate the experimental ASIC integration. The branch now builds the full player and one display with a reset-selected output mux.
+
+## One-tile physical results
+
+This branch omits the pinless Metal4 artwork. The animated LCD fish, QSPI playback, PWM, built-in ROM, seven-segment option and 16 MHz target remain. Every row used a 1×1 GF180 tile. The counts below are failing pins in the worst slew corner, including both drivers and receivers.
+
+| Run | Change | Utilization | Failing pins | Worst slew |
+| --- | --- | ---: | ---: | ---: |
+| [416d84e](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47387742791) | Remove physical artwork | 89.17% | 61 | 6.029 ns |
+| [09c2903](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47389477336) | Smaller clock buffers and 160 µm signal repair | 85.73% | 3 | 3.689 ns |
+| [58c4d74](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47390761637) | Increase repair margin to 40% | 90.05% | 37 | 7.977 ns |
+| [d8bfde9](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47391814882) | Restore 35% margin and exclude minimum-drive OAI211 | 87.09% | 78 | 7.266 ns |
+| [d735e9c](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47392958520) | Restore original cell set and use 30% margin | 83.69% | 3 | 3.408 ns |
+| [9d181c1](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47394258589) | Shorten repair threshold to 110 µm | 84.60% | 3 | 3.097 ns |
+
+The [100 µm trial](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47395503419) increased the worst-corner count to six. The branch restores the 110 µm settings. These thresholds guide the router. The final maximum slew limit stays at 3 ns throughout.
+
+At 110 µm the layout had zero routing DRC and LVS errors, with +8.265 ns setup slack and +0.446 ns hold slack. One net from `_2237_/ZN` to `_2238_/A2` and `_2314_/C` transitioned in 3.096661 ns in the max-RC, slow, 125 °C, 3.00 V corner. Cell names are specific to this build. The routed logic passed local Yosys equivalence including a negative control. The failing electrical check blocked the normal downstream precheck, gate-level test and CI equivalence jobs. Do not submit this layout.
