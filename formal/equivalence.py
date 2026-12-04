@@ -11,7 +11,7 @@ LIB = "gf180mcu_fd_sc_mcu7t5v0"
 OUT = Path("build/formal/lec")
 # Additional induction witnesses. The real chip outputs remain in the miter.
 FIELDS = {
-    "active_event": 1, "sounding": 1, "pwm": 1, "phase": 4,
+    "segments": 7, "active_event": 1, "sounding": 1, "pwm": 1, "phase": 4,
     "select_n": 1, "previous_start": 1, "fast": 1, "bit_index": 5,
     "steve_index": 6, "half_left": 13,
     "half_period": 13, "shift": 32, "ticks_left": 8, "units_left": 16,
@@ -69,10 +69,19 @@ def implementation(net):
         if not re.search(rf"\bwire\s+{name}\s*;", net):
             probes[probes.index(name)] = f"\\display.{name} "
     # The display FSM retains its binary RTL encoding (fsm_encoding="none").
+    # Yosys can keep the drawing coordinates and initialization address
+    # instead of the equivalent scan-counter names after flattening.
+    aliases = {("phase", 4): "address[0]"}
+    aliases.update({("x", i): f"address[{i+1}]" for i in range(3)})
+    aliases.update({("x", i): f"col[{i-3}]" for i in range(3, 9)})
+    aliases.update({("y", i): f"row[{i-3}]" for i in range(3, 8)})
     for name, width in DISPLAY_FIELDS.items():
         for i in reversed(range(width)):
             suffix = f"[{i}]" if width > 1 else ""
-            probes.append(f"\\display.{name}{suffix} ")
+            signal = f"\\display.{name}{suffix} "
+            if f"wire {signal};" not in net and (name, i) in aliases:
+                signal = f"\\display.{aliases[name, i]} "
+            probes.append(signal)
     for name, width in FIELDS.items():
         name = "steve.index" if name == "steve_index" else name
         for i in reversed(range(width)):

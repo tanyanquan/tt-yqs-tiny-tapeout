@@ -49,7 +49,7 @@ physical correctness of the peripheral are outside these proofs.
 * **Equivalence** — Yosys compares all 24 output bits and selected state
   witnesses for arbitrary input traces after reset. The comparison skips
   pre-reset output values. Two-step induction sufficed for the original
-  fcccaf2 build. The reference FSM is expanded to match the routed one-hot
+  fcccaf2 build. The proof includes the player segment registers behind the LCD mux and uses the routed aliases for scan coordinates. The reference player FSM is expanded to match the routed one-hot
   encoding. Net names and encoding can change after resynthesis. Investigate
   mapping changes before diagnosing an RTL bug. Never assume matching state.
   The miter proves this correspondence together with the outputs.
