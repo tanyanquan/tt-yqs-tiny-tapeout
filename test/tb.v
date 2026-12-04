@@ -24,6 +24,7 @@ module tb ();
   // Observe just the audio bit even when the seven display pins also change.
   wire audio_pin = uo_out[7];
   wire [7:0] uio_out;
+  wire stacked_audio_pin = uio_out[7];
   wire flash_cs_n = uio_out[0];
   wire [1:0] flash_control = {uio_out[0], uio_out[3]};
   wire [7:0] uio_oe;

@@ -4,7 +4,15 @@
 
 A one-tile GF180 music player with a **16 MHz clock** and one audio pin. Slot 0 plays the [eight-bar vocal melody](score/lead.txt) of Tomo’s *Le Poisson Steve* as square waves. The lead starts immediately on E4, holds D4 across bars 4 and 5, then stops after 16 seconds. For a live demo, play the backing track separately and cue the chip on the opening note.
 
-An optional 16 MiB QSPI Pmod adds 63 starting addresses for scores and full-range PWM recordings. The player recognizes each record automatically. Both formats use `uo_out[7]` and the same project clock.
+An optional 16 MiB QSPI Pmod adds 63 starting addresses for scores and full-range PWM recordings. The player recognizes each record automatically. Both formats use the same project clock.
+
+| Inputs held through reset release | OUTPUT | BIDIR |
+| --- | --- | --- |
+| Any other value, including zero | Seven-segment digit and audio on bit 7 | Optional QSPI directly |
+| `0xA8` (only S4, S6 and S8 on) | Audio Pmod on bit 7, LCD via its pass-through with RESET# on bit 6 | Optional QSPI directly |
+| `0xAA` (only S2, S4, S6 and S8 on) | LCD with RESET# on bits 6 and 7 | Audio Pmod on bit 7, optional QSPI on its downstream header |
+
+**Never connect QSPI directly to BIDIR in `0xAA` mode.** The [TT Audio Pmod](https://github.com/MichaelBell/tt-audio-pmod) pulls downstream bit 7 high to deselect PSRAM B. Power off before rewiring and [verify the LCD reset contact](fpga/AQUARIUM.md#wiring-with-the-power-disconnected). After reset, choose any slot and speed as usual.
 
 [Pinout and record format](docs/info.md) · [Arty A7 guide](fpga/README.md) · [Simulation and WAV](test/README.md) · [GitHub Actions](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions)
 
@@ -63,7 +71,7 @@ With power off, fit the memory Pmod on **BIDIR**. Use the [Tiny Tapeout Flasher]
 | `pack.py --slot N` or `encode_pwm.py --slot N` | Byte N × 262,144 | Compact payload with no leading padding |
 | `pack.py --onboard` | `0x400000` on an Arty A7-100T | 12 MiB library for the [onboard build](fpga/README.md#arty-a7-100t-onboard-flash) |
 
-**Never write the external image at address zero on the Arty’s onboard flash.** That address contains the boot bitstream. Verify the programmed range, disconnect the flasher and return to playback mode. A blank slot reads as erased flash and stops. With no flash attached, use slot 0 only.
+**Never write the external image at address zero on the Arty’s onboard flash.** That address contains the boot bitstream. Verify the programmed range, disconnect the flasher and power off to restore the playback wiring shown above. A blank slot reads as erased flash and stops. With no flash attached, use slot 0 only.
 
 **Slots set the starting address only.** The player reads continuously across slot boundaries. End custom streams with `00 00 00 00`, as both encoders do. Without a stop, playback can run into another song or wrap to address zero on a flash that supports wraparound. On the Arty this could expose the boot data to playback even though the wrapper blocks direct cues into that region.
 
@@ -140,14 +148,14 @@ Each 256 KiB slot holds 65,536 four-byte records. Reserve one record at the end 
 
 ### What the audio pin drives
 
-| State | `uo_out[7]` |
+| State | `uo_out[7]` or `uio_out[7]` in `0xAA` mode |
 | --- | --- |
 | Idle or score rest | Low |
 | PWM minimum | Low for the frame |
 | PWM silence | 50% duty |
 | PWM maximum | High for the frame |
 
-The decimal point shares the audio pin, so it can glow during recorded silence. A change in average pin voltage between idle and PWM silence can cause a click at the start or end of playback.
+Outside `0xAA` mode the decimal point shares the audio pin, so it can glow during recorded silence. A change in average pin voltage between idle and PWM silence can cause a click at the start or end of playback.
 
 **Upgrading from older builds.** Repack millisecond-format scores or they will play 6.25 times too fast. Scores in 160 µs units remain compatible except for one-unit events matching a legacy PWM word or having bit 24 set. These decode as PWM. Lengthen such events before repacking. Re-encode older 50–100% recordings for the full 0–100% range. Start at low volume.
 

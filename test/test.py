@@ -31,7 +31,8 @@ GATES = os.environ.get("GATES") == "yes"
 class SerialNor:
     """Model a mode-0 SPI NOR's 03h read command using only bidirectional pins."""
 
-    def __init__(self, dut, contents, miso_delay_ns=15):
+    def __init__(self, dut, contents, miso_delay_ns=15, *, stacked=False):
+        self.stacked = stacked
         self.dut = dut
         self.contents = contents  # A sparse {byte address: byte value} mapping.
         self.addresses = []
@@ -47,6 +48,8 @@ class SerialNor:
             # Let gate-level output paths settle before reading the full bus.
             await Timer(15, unit="ns")
             pins = int(dut.uio_out.value)
+            if self.stacked:
+                pins |= 0x80  # Audio Pmod pulls downstream RAM B CS# high.
             cs = bool(pins & FLASH_CS)
             clock = bool(pins & SCK)
             if not cs:
@@ -573,3 +576,34 @@ async def aquarium_with_external_note(dut):
     await audio_rise(dut)
     await Timer(10, unit="ns")
     assert int(dut.uo_out.value) & 0x7F == SEGMENTS["E"]
+
+
+@cocotb.test()
+async def aquarium_stacked_audio(dut):
+    """S2 selects the wiring only during reset. Slot 42 plays at normal speed."""
+    dut.ena.value = 1
+    dut.uio_in.value = MISO
+    dut.ui_in.value = 0xAA
+    dut.rst_n.value = 0
+    await Timer(5, unit="us")
+    assert int(dut.uo_out.value) == 1
+    assert int(dut.uio_out.value) == 0x71
+    dut.rst_n.value = 1
+    memory = {}
+    store(memory, 42, event("C", 100, 10) + bytes(4))
+    flash = SerialNor(dut, memory, stacked=True)
+    cocotb.start_soon(flash.run())
+    await start(dut, 42)
+    pin = dut.stacked_audio_pin
+    await with_timeout(RisingEdge(pin), 300, "us")
+    onset = get_sim_time(unit="ns")
+    dut.ui_in.value = 0
+    await with_timeout(FallingEdge(pin), 110, "us")
+    assert abs(get_sim_time(unit="ns") - onset - 100_000) < 200
+    assert flash.addresses == [42 * SLOT_SIZE]
+    await at_ns(onset + 1_450_000)
+    assert int(pin.value) == 1  # Normal tempo, still inside the 1.6 ms note.
+    assert int(dut.uo_out.value) & 0xF9 == 1
+    await at_ns(onset + 1_601_000)
+    assert int(dut.uio_out.value) == 0x71
+    await reset(dut)

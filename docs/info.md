@@ -1,8 +1,12 @@
 ## Experimental aquarium mode
 
-With the 16 MHz clock running, hold reset low with only switches S4, S6 and S8 high (`ui_in = 0xA8`). Keep them stable through reset release. Then select any slot and speed as usual before raising S1. Any other reset pattern restores the seven-segment display. In aquarium mode the LCD replaces the seven-segment signals. Audio on output 7 and the QSPI Pmod on the bidirectional header remain available, including all 64 slot choices.
+With the 16 MHz clock running, hold the selected switches high and all others low during reset and through release. Then choose any of the 64 slots and set the speed before raising S1. Every pattern except `0xA8` and `0xAA` selects the seven-segment wiring below.
+
+**Original aquarium (`0xA8`, S4, S6 and S8)** — Plug the Audio Pmod into OUTPUT and optional QSPI directly into BIDIR.
 
 Use a MuseLab 0.96-inch ST7735S display with individual jumpers. Outputs 0, 1, 2, 3 and 6 drive CS#, MOSI, D/C, SCK and RESET# respectively. Outputs 4 and 5 stay low. Output 7 still drives the Audio Pmod. On the TT Audio Pmod v1.0 downstream header J2 use pins 1–4 and 9 for these five signals. Pin 10 is pulled high through 1 kΩ. Do not connect it to reset. Power off before wiring, use 3.3 V and common ground, and check the actual LCD reset contact by continuity to the panel connector J1 pin 6. The schematic and reference pin assignment disagree. Use the [wiring table](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/blob/experiment/steve-aquarium-st7735/fpga/AQUARIUM.md).
+
+**Stacked aquarium (`0xAA`, S2, S4, S6 and S8)** — Connect the LCD to OUTPUT. Outputs 0–5 are unchanged from `0xA8`. Outputs 6 and 7 both drive RESET#. Use one reset lead after checking the module revision. Plug the [TT Audio Pmod](https://github.com/MichaelBell/tt-audio-pmod) into BIDIR and optional QSPI into its downstream header. The chip holds `uio[6:4]` high and sends audio on `uio[7]`. The Audio Pmod pulls downstream bit 7 high to deselect PSRAM B. **Never connect QSPI directly to BIDIR in `0xAA` mode.**
 
 The LCD receives a 4 MHz mode-0 SPI stream. The first complete frame takes approximately 0.72 seconds from reset release. Each following frame takes 51.202 ms. The mouth samples the note or animation mask at the start of each frame. The shortened startup sequence and physical module are unverified.
 
@@ -47,6 +51,8 @@ Terminate every stream with `00 00 00 00`. Slots set only the starting address. 
 5. For recordings, match bit 1 to the encoded file. Use high for the default 200 kHz carrier recommended by the [Audio Pmod designer](https://github.com/MichaelBell/tt-audio-pmod) or low for a separate 100 kHz file encoded with `--normal`. Both settings use the same SPI clock.
 
 ## External hardware
+
+The table shows seven-segment mode. See the aquarium wiring above for `0xA8` and `0xAA`.
 
 | Header | Connection |
 | --- | --- |

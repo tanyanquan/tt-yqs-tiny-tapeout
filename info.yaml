@@ -43,7 +43,7 @@ pinout:
   uo[4]: "Seven-segment E"
   uo[5]: "Seven-segment F"
   uo[6]: "Seven-segment G / TFT reset#"
-  uo[7]: "Mono audio / decimal point"
+  uo[7]: "Audio / DP, TFT reset# in 0xAA"
 
   # Bidirectional pins
   uio[0]: "Flash chip select (active low)"
@@ -53,7 +53,7 @@ pinout:
   uio[4]: "Flash IO2 / WP, held high"
   uio[5]: "Flash IO3 / HOLD, held high"
   uio[6]: "PSRAM A chip select, held high"
-  uio[7]: "PSRAM B chip select, held high"
+  uio[7]: "PSRAM B CS# high, audio in 0xAA"
 
 # Do not change!
 yaml_version: 6

@@ -21,7 +21,7 @@ DISPLAY_FIELDS = {"state": 4, "phase": 6, "x": 8, "y": 7, "frame": 7, "mouth": 1
 DISPLAY_BITS = sum(DISPLAY_FIELDS.values())
 DISPLAY_END = PLAYER_BITS + DISPLAY_BITS
 TFT = ("tft_cs_n", "tft_sck", "tft_mosi", "tft_dc", "tft_rst_n")
-TOP_FIELDS = ("flash_clk", "start_sync", "start_meta", "aquarium_mode", *TFT)
+TOP_FIELDS = ("flash_clk", "start_sync", "start_meta", "aquarium_mode", "stacked_audio", *TFT)
 TOP_BITS = DISPLAY_END + len(TOP_FIELDS)
 
 
