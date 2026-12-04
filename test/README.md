@@ -24,7 +24,7 @@ make -C test -B SIM=icarus COCOTB_TEST_FILTER=builtin_steve_without_flash
 python -m cocotb_tools.check_results test/results.xml
 ```
 
-The stacked aquarium test checks audio on `uio_out[7]` and models the Audio Pmod's downstream pull-up. The WAV test uses normal wiring.
+The stacked aquarium test checks audio on `uio_out[7]` and models the Audio Pmod's downstream pull-up. Silent aquarium mode (`0xAC`) duplicates LCD reset on outputs 6 and 7 and keeps both RAM chip selects high for direct QSPI. The WAV test uses normal wiring.
 
 The WAV contains 16 seconds of the built-in square-wave melody, starting on E4. The test timestamps transitions on `uo_out[7]` from the first event and holds each level until the next edge. It writes 768,000 unsigned 8-bit mono samples at 48 kHz, with 128 for low and 192 for high. This captures the digital pin before the Audio Pmod's analog filter. The WAV sample rate is independent of the PWM carrier used for recorded clips.
 

@@ -34,12 +34,15 @@ module tt_um_tanyanquan_le_poisson_steve (
   );
 
   // Sample a switch pattern only in reset. All 64 slots remain selectable.
-  reg aquarium_mode, stacked_audio;
+  // {dual_reset, lcd_with_audio}: 00 digit, 01 A8, 11 AA, 10 AC.
+  reg dual_reset, lcd_with_audio;
   always @(posedge clk)
       if (!rst_n) begin
-          aquarium_mode <= (ui_in & 8'hfd) == 8'ha8;
-          stacked_audio <= ui_in == 8'haa;
+          lcd_with_audio <= (ui_in & 8'hfd) == 8'ha8;
+          dual_reset <= (ui_in == 8'haa) || (ui_in == 8'hac);
       end
+  wire aquarium_mode = dual_reset || lcd_with_audio;
+  wire stacked_audio = dual_reset && lcd_with_audio;
 
   wire tft_rst_n, tft_dc, tft_sck, tft_mosi, tft_cs_n;
   aquarium display (
@@ -48,8 +51,10 @@ module tt_um_tanyanquan_le_poisson_steve (
       .tft_mosi(tft_mosi), .tft_cs_n(tft_cs_n)
   );
   // With Audio on BIDIR, its downstream pull-up deselects RAM B.
-  // Both possible LCD reset contacts then carry the same active-low pulse.
-  assign uo_out = {stacked_audio ? tft_rst_n : audio, aquarium_mode ? {tft_rst_n, 2'b00, tft_sck, tft_dc, tft_mosi, tft_cs_n} : segments};
+  // AA and AC drive both candidate LCD reset contacts. AC keeps audio
+  // internal so that the LCD and flash can each use their own header.
+  assign uo_out = {dual_reset ? tft_rst_n : audio,
+                   aquarium_mode ? {tft_rst_n, 2'b00, tft_sck, tft_dc, tft_mosi, tft_cs_n} : segments};
   // With direct QSPI both PSRAM chip selects must stay high.
   assign uio_out = {stacked_audio ? audio : 1'b1, 3'b111, flash_clk, 1'b0, flash_mosi, flash_cs_n};
   assign uio_oe  = ena ? 8'hfb : 8'h00;

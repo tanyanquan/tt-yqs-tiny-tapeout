@@ -43,7 +43,7 @@ pinout:
   uo[4]: "Seven-segment E"
   uo[5]: "Seven-segment F"
   uo[6]: "Seven-segment G / TFT reset#"
-  uo[7]: "Audio / DP, TFT reset# in 0xAA"
+  uo[7]: "Audio / DP, reset# in 0xAA/AC"
 
   # Bidirectional pins
   uio[0]: "Flash chip select (active low)"

@@ -6,11 +6,24 @@ A one-tile GF180 music player with a **16 MHz clock** and one audio pin. Slot 0 
 
 An optional 16 MiB QSPI Pmod adds 63 starting addresses for scores and full-range PWM recordings. The player recognizes each record automatically. Both formats use the same project clock.
 
-| Inputs held through reset release | OUTPUT | BIDIR |
-| --- | --- | --- |
-| Any other value, including zero | Seven-segment digit and audio on bit 7 | Optional QSPI directly |
-| `0xA8` (only S4, S6 and S8 on) | Audio Pmod on bit 7, LCD via its pass-through with RESET# on bit 6 | Optional QSPI directly |
-| `0xAA` (only S2, S4, S6 and S8 on) | LCD with RESET# on bits 6 and 7 | Audio Pmod on bit 7, optional QSPI on its downstream header |
+### Choose your Pmods
+
+These eight layouts are designed for plug-in use. **Check LCD pin orientation, reset contact and physical clearance before connecting.** The hardware combinations still need bench testing. An arrow means the second module plugs into the first.
+
+| Pmods available | Hold through reset release | OUTPUT | BIDIR |
+| --- | --- | --- | --- |
+| None | All off | Empty | Empty |
+| Audio | All off | Audio | Empty |
+| QSPI | All off | Empty | QSPI |
+| Audio + QSPI | All off | Audio | QSPI |
+| LCD | `0xAC` | LCD | Empty |
+| LCD + QSPI | `0xAC` | LCD | QSPI |
+| LCD + Audio | `0xAA` | LCD | Audio |
+| LCD + Audio + QSPI | `0xAA` | LCD | Audio → QSPI |
+
+For silent playback (`0xAC`), turn on only S3, S4, S6 and S8. For stacked audio (`0xAA`), use S2 instead of S3. Both drive LCD RESET# on outputs 6 and 7. With no QSPI, select slot 0 after reset for the built-in tune. Steve's mouth still follows the score without audio.
+
+The original `0xA8` wiring (only S4, S6 and S8 on) keeps Audio on OUTPUT and optional QSPI directly on BIDIR. The LCD uses the Audio pass-through with RESET# on output 6 and may need jumpers. All other reset patterns select the seven-segment digit.
 
 **Never connect QSPI directly to BIDIR in `0xAA` mode.** The [TT Audio Pmod](https://github.com/MichaelBell/tt-audio-pmod) pulls downstream bit 7 high to deselect PSRAM B. Power off before rewiring and [verify the LCD reset contact](fpga/AQUARIUM.md#wiring-with-the-power-disconnected). After reset, choose any slot and speed as usual.
 
@@ -131,7 +144,7 @@ Build the player from this branch before using animated clips. Earlier hardware 
 python3 score/encode_pwm.py clip.wav --slot 1 --display mouth -o build/singing.bin
 ```
 
-Choose `linear` (a bar that fills from D6 toward D0 on a row of LEDs), `mouth` (four mouth shapes), `vu` (zero to three horizontal bars), `spinner` (one clockwise step every 100 ms), or `blank` (A–G off). The audio pin still drives the decimal point. For the Arty onboard example use slot 18 and the [data-only programming steps](fpga/README.md#recorded-audio-in-slot-18).
+Choose `linear` (a bar that fills from D6 toward D0 on a row of LEDs), `mouth` (four mouth shapes), `vu` (zero to three horizontal bars), `spinner` (one clockwise step every 100 ms), or `blank` (A–G off). In seven-segment mode the audio pin also drives the decimal point. For the Arty onboard example use slot 18 and the [data-only programming steps](fpga/README.md#recorded-audio-in-slot-18).
 
 Python measures the normalized peak in 20 ms windows for the linear meter, mouth and VU. The linear meter rounds the peak to zero through seven LEDs. The display opens immediately and falls at most one level per window. Each four-byte frame carries its own bitmap, so audio timing, clip size and later-slot starts are unchanged. For custom animations see the [record layout](docs/info.md#flash-records).
 
@@ -155,7 +168,7 @@ Each 256 KiB slot holds 65,536 four-byte records. Reserve one record at the end 
 | PWM silence | 50% duty |
 | PWM maximum | High for the frame |
 
-Outside `0xAA` mode the decimal point shares the audio pin, so it can glow during recorded silence. A change in average pin voltage between idle and PWM silence can cause a click at the start or end of playback.
+In `0xAC` mode no pin carries audio. In seven-segment mode the decimal point shares the audio pin, so it can glow during recorded silence. A change in average pin voltage between idle and PWM silence can cause a click at the start or end of playback.
 
 **Upgrading from older builds.** Repack millisecond-format scores or they will play 6.25 times too fast. Scores in 160 µs units remain compatible except for one-unit events matching a legacy PWM word or having bit 24 set. These decode as PWM. Lengthen such events before repacking. Re-encode older 50–100% recordings for the full 0–100% range. Start at low volume.
 

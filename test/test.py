@@ -607,3 +607,35 @@ async def aquarium_stacked_audio(dut):
     await at_ns(onset + 1_601_000)
     assert int(dut.uio_out.value) == 0x71
     await reset(dut)
+
+
+@cocotb.test()
+async def aquarium_silent_direct_flash(dut):
+    """AC keeps both RAMs deselected and both reset lines free of audio."""
+    dut.ena.value = 1
+    dut.uio_in.value = MISO
+    dut.ui_in.value = 0xAC
+    dut.rst_n.value = 0
+    await Timer(5, unit="us")
+    assert int(dut.uo_out.value) == 1
+    assert int(dut.uio_out.value) == 0xF1
+    dut.rst_n.value = 1
+    memory = {}
+    store(memory, 43, event("C", 100, 10) + bytes(4))
+    flash = SerialNor(dut, memory)
+    cocotb.start_soon(flash.run())
+    await start(dut, 43, fast=True)
+    dut.ui_in.value = 0xAA  # Changing switches after reset cannot reroute audio.
+    for _ in range(20):
+        await Timer(50, unit="us")
+        # The panel is still in its 51.2 ms hardware reset interval.
+        assert int(dut.uo_out.value) & 0xF9 == 1
+        assert int(dut.uio_out.value) & 0xF0 == 0xF0
+        assert int(dut.uio_oe.value) == 0xFB
+    assert flash.addresses == [43 * SLOT_SIZE]
+    assert int(dut.uio_out.value) == 0xF1
+    await reset(dut, controls=0xAE)  # Adjacent unused pattern selects the digit.
+    await start(dut, 0)
+    await audio_rise(dut)
+    await Timer(10, unit="ns")
+    assert int(dut.uo_out.value) == 0x80 | SEGMENTS["E"]
