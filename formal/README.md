@@ -53,7 +53,7 @@ physical correctness of the peripheral are outside these proofs.
   encoding. Net names and encoding can change after resynthesis. Investigate
   mapping changes before diagnosing an RTL bug. Never assume matching state.
   The miter proves this correspondence together with the outputs.
-  Pinless artwork, power-only fillers and supply connections are excluded.
+  Power-only fillers and supply connections are excluded.
   The flow imports the used standard cells' nominal Liberty Boolean functions
   from the pinned upstream GF180 library. It does not simulate timing.
   A negative control must first produce a base-case counterexample when

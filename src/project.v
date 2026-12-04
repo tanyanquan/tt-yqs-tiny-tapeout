@@ -25,8 +25,6 @@ module tt_um_tanyanquan_le_poisson_steve (
           start_sync <= start_meta;
   end
 
-  (* keep *) ttgf_le_poisson_steve_art fish_art ();
-
   wire flash_cs_n, flash_clk, flash_mosi;
   flash_player player (
       .clk(clk), .rst_n(rst_n), .ce(1'b1),

@@ -45,7 +45,6 @@ def reference():
                       "assign probe = {" + ", ".join(DISPLAY_FIELDS) + "};\nendmodule")
     rtl = Path("src/project.v").read_text()
     rtl = replace(rtl, f"module {TOP} (", f"module gold (output [{TOP_BITS-1}:0] probe,")
-    rtl = replace(rtl, "(* keep *) ttgf_le_poisson_steve_art fish_art ();", "")
     rtl = replace(rtl, "flash_player player (",
                   f"flash_player player (.probe(probe[{PLAYER_BITS-1}:0]),")
     rtl = replace(rtl, "aquarium display (",
@@ -57,8 +56,6 @@ def reference():
 
 
 def implementation(net):
-    # Drop pinless art and power-only cells. Liberty functions have no supply ports.
-    net = replace(net, "ttgf_le_poisson_steve_art fish_art ();", "")
     net = re.sub(rf" {LIB}__(?:fill\w*|endcap) [^;]*;", "", net)
     net = re.sub(r",\s*\.(?:VDD|VNW)\(VPWR\)|,\s*\.(?:VSS|VPW)\(VGND\)", "", net)
     net = re.sub(r"\s+(?:VPWR|VGND),| inout (?:VPWR|VGND);", "", net)
@@ -123,8 +120,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     submission = args.artifact / "tt_submission"
     print("Artifact commit:", json.loads((submission / "commit_id.json").read_text())["commit"])
-    for name in ("aquarium.v", "flash_player.v", "project.v", "steve_rom.v",
-                 "ttgf_le_poisson_steve_art.v"):
+    for name in ("aquarium.v", "flash_player.v", "project.v", "steve_rom.v"):
         if (args.artifact / "src" / name).read_bytes() != (Path("src") / name).read_bytes():
             raise SystemExit(f"Stale artifact: {name} differs")
     OUT.mkdir(parents=True, exist_ok=True)

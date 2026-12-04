@@ -161,6 +161,6 @@ At 8 MHz SPI the player captures MISO on the 16 MHz clock edge that drives SCK l
 
 ## Silicon art
 
-A 27 × 18 µm fish swimming toward an eighth note sits between two vertical power stripes on Metal4. [Artwork generator](macros/draw_fish.py)
+This experimental branch omits the Metal4 fish for the routing comparison. The artwork files remain available for reference. [Artwork generator](macros/draw_fish.py)
 
 ![Metal4 fish with feet swimming toward an eighth note](macros/fish.png)

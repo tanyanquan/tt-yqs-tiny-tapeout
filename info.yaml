@@ -19,7 +19,6 @@ project:
   source_files:
     - "project.v"
     - "aquarium.v"
-    - "ttgf_le_poisson_steve_art.v"
     - "flash_player.v"
     - "steve_rom.v"
 
