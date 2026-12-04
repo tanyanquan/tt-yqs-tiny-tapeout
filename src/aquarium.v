@@ -12,7 +12,7 @@ module aquarium (
     reg [5:0] phase; // four enables per bit at 4 MHz
     reg [7:0] x;
     reg [6:0] y;
-    reg [4:0] frame;
+    reg [6:0] frame;
     reg mouth;
     wire origin = (x == 0 && y == 0);
     wire [3:0] address = {x[2:0],phase[5]};
@@ -46,9 +46,14 @@ module aquarium (
     // silhouette and little legs of the metal artwork in macros/draw_fish.py.
     wire [5:0] col = x[7:2];
     wire [4:0] row = y[6:2];
-    wire [3:0] swim = frame[3:0] ^ {4{frame[4]}};
-    wire [5:0] u = col - {2'b0,swim};
-    wire [4:0] v = row - {4'b0,frame[2]^frame[1]};
+    // Slide by a single physical pixel per refresh, then quantize the
+    // sprite to 4x4 blocks. A round trip is 128 refreshes (6.55 seconds).
+    wire [5:0] swim_phase = frame[5:0] ^ {6{frame[6]}};
+    wire [1:0] bob = frame[3:2] ^ {2{frame[4]}};
+    wire [7:0] local_x = x - {2'b00, swim_phase};
+    wire [6:0] local_y = y - {5'b0, bob};
+    wire [5:0] u = local_x[7:2];
+    wire [4:0] v = local_y[6:2];
     // Select the transmitted bit of each constant before compositing.
     function automatic color(input [3:0] bit_index, input [15:0] rgb);
         color = rgb[bit_index];
@@ -65,21 +70,21 @@ module aquarium (
         if (row >= 12 && row < 18 && row[0] && (col == 2 || col == 37))
             pixel_bit = color(~phase[5:2], 16'h07b2);
         // Two rising bubbles, half a cycle apart.
-        if ((col == 3 && row == {1'b0, ~frame[3:0]}) ||
-            (col == 36 && row == {1'b0, frame[3], ~frame[2:0]}))
+        if ((col == 3 && row == {1'b0, ~frame[5:2]}) ||
+            (col == 36 && row == {1'b0, frame[5], ~frame[4:2]}))
             pixel_bit = color(~phase[5:2], 16'hbfff);
         if (u >= 2 && u < 23) begin
             if ((v == 3 && u >= 12 && u <= 13) ||
                 (v == 4 && u >= 11 && u <= 14)) pixel_bit = color(~phase[5:2], 16'heb23);
             if (u < 7 && (v == 9 || (u <= 4 && v >= 8 && v <= 10) ||
-                (u == 2 && (v == 7 || v == 11) && frame[0]))) pixel_bit = color(~phase[5:2], 16'heb23);
+                (u == 2 && (v == 7 || v == 11) && frame[2]))) pixel_bit = color(~phase[5:2], 16'heb23);
             if ((v >= 5 && v <= 12 && u >= 9 && u <= 18) ||
                 (v >= 6 && v <= 11 && u >= 8 && u <= 20) ||
                 (v >= 7 && v <= 10 && u >= 7 && u <= 21) ||
                 (v == 9 && u >= 5))
                 pixel_bit = v == 5 ? color(~phase[5:2], 16'hfe26) : v >= 11 ? color(~phase[5:2], 16'hff18) : color(~phase[5:2], 16'hfc43);
             if (v >= 6 && v <= 8 && u >= 16 && u <= 18)
-                pixel_bit = (u == 18 && v != 6) || frame == 15 ? color(~phase[5:2], 16'h10e6) : color(~phase[5:2], 16'hffff);
+                pixel_bit = (u == 18 && v != 6) || frame[6:1] == 31 ? color(~phase[5:2], 16'h10e6) : color(~phase[5:2], 16'hffff);
             if (v == 9 && u >= 20) pixel_bit = color(~phase[5:2], 16'h10e6);
             if (mouth && v == 10 && u >= 20 && u <= 21) pixel_bit = color(~phase[5:2], 16'hb10a);
             if ((v == 9 || v == 10) && u >= 10 && u <= 12) pixel_bit = color(~phase[5:2], 16'heb23);

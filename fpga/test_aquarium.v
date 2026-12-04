@@ -19,6 +19,10 @@ module test_aquarium;
     integer cmd = 0, bits = 0, frame = 0, pixel = 0, changed = 0;
     reg [7:0] shift, high_byte;
     reg [15:0] previous [0:PIXELS-1];
+    // Independent triangular paths in physical pixels, including both
+    // copies of each endpoint at frames 63/64 and 127/0.
+    integer dx, dy, sx, sy;
+    reg [15:0] rgb;
     reg low_next = 0, paused = 0;
     reg [4:0] held;
     time wait_start, last_rise;
@@ -107,12 +111,31 @@ module test_aquarium;
                     if ((pixel == 52*160+4 && {high_byte, shift} !== 16'h0590) ||
                         (pixel == 52*160+148 && {high_byte, shift} !== 16'h07b2))
                         $fatal(1, "Missing kelp in frame %0d", frame);
-                    // Change the input during drawing. Only the next frame should see it.
-                    if (pixel == 0) singing = ~singing;
-                    // Sample the same mouth cell as Steve moves one block right.
-                    if (frame < 2 && pixel == 40*160 + 80 + frame*4 &&
-                        {high_byte, shift} !== (frame ? 16'hb10a : 16'hfc43))
-                        $fatal(1, "Unexpected mouth color in frame %0d", frame);
+                    if (pixel == 0) begin
+                        // Change mid-draw. Frame 0 stays closed, then sing
+                        // for eight frames and rest for eight.
+                        singing = (frame % 16 < 8);
+                        dx = frame % 128;
+                        if (dx >= 64) dx = 127 - dx;
+                        dy = (frame / 4) % 8;
+                        if (dy >= 4) dy = 7 - dy;
+                    end
+                    sx = pixel % 160 - dx;
+                    sy = pixel / 160 - dy;
+                    rgb = {high_byte, shift};
+                    // Check both sides of every edge, including the first
+                    // and last pixel of the moving highlight and lips.
+                    if ((rgb == 16'hfe26) != (sx >= 36 && sx < 76 && sy >= 20 && sy < 24))
+                        $fatal(1, "Body edge in frame %0d at local (%0d,%0d)", frame, sx, sy);
+                    if (sy >= 36 && sy < 40 && sx >= 79 && sx <= 92 &&
+                        (rgb == 16'h10e6) != (sx >= 80 && sx < 92))
+                        $fatal(1, "Lip edge in frame %0d at local (%0d,%0d)", frame, sx, sy);
+                    if ((rgb == 16'hb10a) != (frame > 0 && (frame-1) % 16 < 8 &&
+                        sx >= 80 && sx < 88 && sy >= 40 && sy < 44))
+                        $fatal(1, "Open mouth in frame %0d at local (%0d,%0d)", frame, sx, sy);
+                    if (sx >= 80 && sx < 88 && sy >= 40 && sy < 44 &&
+                        rgb != 16'hb10a && rgb != 16'hfc43)
+                        $fatal(1, "Missing mouth in frame %0d", frame);
                     if (frame == 0) previous[pixel] = {high_byte, shift};
                     if (frame == 1 && previous[pixel] != {high_byte, shift})
                         changed = changed + 1;
