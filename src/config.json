@@ -22,15 +22,14 @@
   "//": "Repair capacitance and transition using routed wire estimates.",
   "RUN_POST_GRT_DESIGN_REPAIR": true,
   "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 160,
-  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 35,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 30,
   "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 25,
   "MAX_FANOUT_CONSTRAINT": 8,
 
-  "//": "Minimum-drive NOR4, NOR3 and OAI211 exceeded 3 ns on decode nets at slow corners.",
+  "//": "Minimum-drive NOR4 and NOR3 exceeded 3 ns on slot and tone decode nets in slow-corner runs.",
   "EXTRA_EXCLUDED_CELLS": [
     "gf180mcu_fd_sc_mcu7t5v0__nor4_1",
-    "gf180mcu_fd_sc_mcu7t5v0__nor3_1",
-    "gf180mcu_fd_sc_mcu7t5v0__oai211_1"
+    "gf180mcu_fd_sc_mcu7t5v0__nor3_1"
   ],
 
   "//": "Check timing and electrical limits at every analyzed corner.",
