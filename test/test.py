@@ -397,7 +397,7 @@ async def check_builtin_song(dut, fast):
     dut.ui_in.value = (63 << 2) | (int(not fast) << 1) | 1
 
     if GATES:
-        # The full 504 million melody cycles run at RTL. Exercise the
+        # About 508 million melody cycles run at RTL. Exercise the
         # actual ROM, first divider reloads and reset at gate level.
         await at_ns(onset + 25)
         assert int(dut.uo_out.value) == 0x80 | SEGMENTS["E"]
@@ -421,9 +421,7 @@ async def check_builtin_song(dut, fast):
         else:
             expected.append((pitch, int(ticks), []))
 
-    # The ROM alone adds ten beats after the eight written bars.
     assert sum(ticks for _, ticks, _ in expected) == 128
-    expected.append(("R", 40, []))
     elapsed_ns = 0
     elapsed_ticks = 0
 
@@ -463,7 +461,15 @@ async def check_builtin_song(dut, fast):
         assert int(dut.uo_out.value) == (final_audio << 7) | SEGMENTS[pitch[0]], pitch
         if pitch == "R":
             assert len(edges) == rest_edge_count, "Audio toggled during a rest"
-    assert elapsed_ns == (10_500_000_000 if fast else 21_000_000_000)
+    assert elapsed_ns == (8 if fast else 16) * NS_PER_SECOND
+    # The final pause follows the video timing, outside the written bars.
+    await at_ns(onset + elapsed_ns + 500)
+    assert_quiet(dut)
+    before_rest = len(edges)
+    elapsed_ns = 10_590_480_000 if fast else 21_180_960_000
+    await at_ns(onset + elapsed_ns - 500)
+    assert_quiet(dut)
+    assert len(edges) == before_rest, "Audio toggled during the closing rest"
     # Use the two existing full-score runs to exercise repeat and release.
     # Return to slot 0 for a repeat at normal speed. Release S1 at 2x.
     dut.ui_in.value = 0 if fast else 1
@@ -497,9 +503,10 @@ async def builtin_steve_without_flash(dut):
         return
     with wave.open(str(STEVE_WAV), "rb") as wav:
         assert (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) == (1, 1, 48_000)
-        assert wav.getnframes() == 1_008_000
+        assert wav.getnframes() == 1_016_686
         wav.setpos(16 * SAMPLE_RATE)
-        assert wav.readframes(5 * SAMPLE_RATE) == bytes([128]) * (5 * SAMPLE_RATE)
+        silent_frames = wav.getnframes() - wav.tell()
+        assert wav.readframes(silent_frames) == bytes([128]) * silent_frames
 
 
 @cocotb.test()

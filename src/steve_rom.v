@@ -47,7 +47,7 @@ module steve_rom (
             6'd34: {tone_id, duration_id} = {4'd2, 4'd2};  // Bar 8: A3, 1562 units
             6'd35: {tone_id, duration_id} = {4'd4, 4'd3};  // Bar 8: C4, 1563 units
             6'd36: {tone_id, duration_id} = {4'd7, 4'd2};  // Bar 8: E4, 1562 units
-            6'd37: {tone_id, duration_id} = {4'd0, 4'd9};  // Bar 9: R, 31250 units
+            6'd37: {tone_id, duration_id} = {4'd0, 4'd9};  // Closing rest, 32381 units
             default: {tone_id, duration_id} = 0;  // End of song
         endcase
     end
@@ -77,7 +77,7 @@ module steve_rom (
             4'd6: record[15:0] = 16'd6250;
             4'd7: record[15:0] = 16'd7813;
             4'd8: record[15:0] = 16'd12500;
-            4'd9: record[15:0] = 16'd31250;
+            4'd9: record[15:0] = 16'd32381;
             default: record[15:0] = 16'd0;
         endcase
     end

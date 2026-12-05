@@ -21,7 +21,7 @@ Set S2 and the listed address switches before raising S1. Leave unlisted switche
 
 | Slot | Address switches on | S2 | Expected output |
 | --- | --- | --- | --- |
-| 0 | None | Off | Built-in Steve for 16 s plus a 5 s rest, even with the flash unplugged |
+| 0 | None | Off | Built-in Steve for 16 s plus a 5.18096 s rest, even with the flash unplugged |
 | 1 | S3 | Off | A4 for 2 s, with edges 1,136 µs apart (440.14 Hz) |
 | 2 | S4 | Off | A4, B4, C5, D5, E5, F5, G5 and a rest, 500 ms each. The digit shows A, b, C, d, E, F, G, then blanks. |
 | 3 | S3 + S4 | Off | A4, rest, A4, rest, 500 ms each |
