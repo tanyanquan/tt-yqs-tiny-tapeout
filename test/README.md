@@ -46,7 +46,7 @@ This RTL test needs only Python 3.11 and Icarus Verilog. Run it separately from 
 python test/slot_boundary.py
 ```
 
-The runner generates a repeatable 44.1 kHz PCM waveform, encodes it with the production 200 kHz encoder and starts a single SPI read at `0xF80000`. CI repeats the entire stream with MISO delayed by 1, 35 and 120 ns after falling SCK. The last case exercises capture beyond the rising edge. The test checks the audio pin and the encoded spinner against its 100 ms step schedule for all 5,260,800 clocks of the 65,760 frames, including 224 frames beyond the slot boundary at `0xFC0000`. It also checks output enables, chip selects, the read length and return to idle with start held high. Temporary files are removed after the run.
+The runner generates a repeatable 44.1 kHz PCM waveform, encodes it with the production 200 kHz encoder and starts a single SPI read at `0xF80000`. CI repeats the entire stream with MISO delayed by 1, 35 and 120 ns after falling SCK. The last case exercises capture beyond the rising edge. The test checks the audio pin and the encoded spinner against its 100 ms step schedule for all 5,260,800 clocks of the 65,760 frames, including 224 frames beyond the slot boundary at `0xFC0000`. It also checks output enables, chip selects, the read length and return to idle after releasing start. Temporary files are removed after the run.
 
 ## What the RTL tests verify
 
@@ -54,14 +54,15 @@ The testbench drives one 16 MHz project clock. A simulated mode-0 SPI NOR accept
 
 | Cocotb test | Expected behavior |
 | --- | --- |
-| `builtin_steve_without_flash` | Slot 0 plays all eight bars with MISO floating and the flash bus idle. Pitch, rests, note letters and timing match [the written score](../score/lead.txt). D4 stays in phase across bars 4–5. |
+| `builtin_steve_without_flash` | Slot 0 plays all eight bars with MISO floating and the flash bus idle. Pitch, rests, note letters and timing match [the written score](../score/lead.txt). D4 stays in phase across bars 4–5. Holding S1 repeats the opening E4 after 16 seconds. |
 | `flash_to_builtin_and_back` | Slot 0 plays in 8 seconds at double tempo, ignoring a different word at flash address zero. Both external demos start on the expected pitch and letter. |
-| `exact_boundaries_and_recue` | Slot 63 starts at `0xFC0000`. Note and rest lengths halve at double tempo without pitch changes. A held cue plays once. Changing switches mid-song has no effect. |
+| `exact_boundaries_and_recue` | Slot 63 starts at `0xFC0000`. Note and rest lengths halve at double tempo without pitch changes. Lowering S1 allows one pass. Switch changes leave the current pass unchanged. |
+| `held_start_loops_and_resamples` | Held S1 repeats slot 10, then switches to slot 11 at 200 kHz on the next pass. Each repeat issues a fresh read. Releasing S1 mid-clip lets it finish and return to idle. |
 | `flashed_pickup_and_enharmonic_notes` | The packed RTL example starts with a 124.96 ms rest. Db4 and C#4 share a 1,804 µs half-period and display `d` and `C` respectively. |
 | `pwm_stream_at_16mhz` | A continuous read with 35 ns simulated MISO delay after falling SCK covers widths 1–79 at 200 kHz and 1–159 at 100 kHz. Each pulse and the final stop are timed at the pins. |
 | `display_at_16mhz` | All 128 segment masks at both speeds with score and legacy PWM transitions, including blank with sound and lit with zero width. |
 | `mixed_records_at_16mhz` | Notes, rests and PWM share one transaction. Repeated 0% and 100% frames, one-clock pulses and the 160/161 width boundary exercise the decoder. A zero-width PWM frame continues playback. |
-| `erased_invalid_and_reset` | Empty, erased and malformed records stop playback. Reset silences the chip mid-address and mid-note. Start held through reset needs a new edge. Deselecting the project releases the bidirectional drivers. |
+| `erased_invalid_and_reset` | Empty slots, erased words and malformed notes stop playback without retrying while S1 is high. Reset silences the chip mid-address and mid-note. Start held through reset needs a new edge. Deselecting the project releases the bidirectional drivers. |
 | `aquarium_with_external_note` | `0xA8` keeps audio on OUTPUT 7 while reading slot 42. Reset with switches off restores the digit and the opening E of slot 0. |
 | `aquarium_stacked_audio` | `0xAA` routes audio to BIDIR 7. The model pulls the downstream RAM B select high. Slot 42 plays at normal speed with S2 cleared after reset. |
 | `aquarium_silent_direct_flash` | `0xAC` reads slot 43 directly with both RAM selects high. Changing switches to `0xAA` during playback leaves both LCD reset outputs silent. Reset with `0xAE` selects the digit. |

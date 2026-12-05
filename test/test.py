@@ -150,7 +150,7 @@ async def exact_boundaries_and_recue(dut):
         await start(dut, 63, fast)
         onset = await audio_rise(dut)
         # Toggle speed and song selection mid-note; both latch on the cue.
-        dut.ui_in.value = 1 | (int(not fast) << 1)
+        dut.ui_in.value = int(not fast) << 1  # Release S1 for a single pass.
         await check_pitch(dut, 100)
         unit_ns = 80_000 if fast else 160_000
         for elapsed, letter in [(5*unit_ns-300, "C"), (5*unit_ns+300, "R"),
@@ -165,10 +165,48 @@ async def exact_boundaries_and_recue(dut):
         assert int(dut.uo_out.value) & 0x7F == SEGMENTS["G"]
         await at_ns(onset + 11*unit_ns + 300)
         assert_quiet(dut)
-        # A held cue stays idle after either song and cannot launch slot zero.
+        # The released cue must not launch slot zero.
         await Timer(300, unit="us")
         assert_quiet(dut)
         assert flash.addresses == [63 * SLOT_SIZE] * (1 + fast)
+
+
+@cocotb.test()
+async def held_start_loops_and_resamples(dut):
+    """Repeat a score, switch to PWM at the next cue, then release mid-pass."""
+    memory = {}
+    store(memory, 10, event("C", 100, 2) + bytes(4))
+    store(memory, 11, event("A", 40, 1) + event("A", 0, 1) + bytes(4))
+    dut.uio_in.value = MISO
+    await reset(dut)
+    flash = SerialNor(dut, memory)
+    cocotb.start_soon(flash.run())
+
+    await start(dut, 10)
+    cue = get_sim_time(unit="ps")
+    for index, slot in enumerate((10, 10, 11, 11)):
+        is_pwm = slot == 11
+        onset = cue + 129 * CLOCK_PS
+        await with_timeout(RisingEdge(dut.audio_pin), 12, "us")
+        assert abs(get_sim_time(unit="ps") - onset) < 20_000
+        await Timer(25, unit="ns")
+        assert int(dut.uo_out.value) == 0x80 | SEGMENTS["A" if is_pwm else "C"]
+        if index == 1:
+            dut.ui_in.value = (11 << 2) | 3  # Keep S1 high, select S2 and slot 11.
+        if index == 3:
+            dut.ui_in.value = 0
+        await with_timeout(FallingEdge(dut.audio_pin), 110, "us")
+        width = 40 if is_pwm else 100 * 16
+        assert abs(get_sim_time(unit="ps") - onset - width * CLOCK_PS) < 20_000
+        end = onset + (2 * 80 if is_pwm else 2 * 160 * 16) * CLOCK_PS
+        await with_timeout(RisingEdge(dut.flash_cs_n), 330, "us")
+        assert abs(get_sim_time(unit="ps") - end) < 20_000
+        await Timer(25, unit="ns")
+        assert_quiet(dut)
+        cue = end + CLOCK_PS
+    await Timer(30, unit="us")
+    assert_quiet(dut)
+    assert flash.addresses == [slot * SLOT_SIZE for slot in (10, 10, 11, 11)]
 
 
 @cocotb.test()
@@ -189,6 +227,7 @@ async def pwm_stream_at_16mhz(dut):
     cocotb.start_soon(flash.run())
     for slot, frame in cases:
         await start(dut, slot, fast=(frame == 80))
+        dut.ui_in.value = int(dut.ui_in.value) & ~1
         cue = get_sim_time(unit="ps")
         onset = cue + 129 * CLOCK_PS  # 32 command/address bits + 32 data bits, then load
         for i, width in enumerate(widths[slot]):
@@ -203,7 +242,7 @@ async def pwm_stream_at_16mhz(dut):
         assert abs(get_sim_time(unit="ps") - end) < 20_000
         await Timer(25, unit="ns")
         assert_quiet(dut)
-        await Timer(20, unit="us")  # Held start must not issue a second command.
+        await Timer(20, unit="us")  # Released S1 must not issue a second command.
         assert_quiet(dut)
     assert flash.addresses == [slot * SLOT_SIZE for slot, _ in cases]
 
@@ -232,6 +271,7 @@ async def mixed_records_at_16mhz(dut):
         edges = []
         monitor = cocotb.start_soon(record_audio(dut, edges))
         await start(dut, 8, fast)
+        dut.ui_in.value = int(dut.ui_in.value) & ~1
         onset = get_sim_time(unit="ps") + 129 * CLOCK_PS
         elapsed = 0
         expected = []
@@ -278,8 +318,11 @@ async def erased_invalid_and_reset(dut):
     assert_quiet(dut)
     assert flash.addresses == []
 
-    # Zero width is valid only for a PWM record or a rest.
-    for slot in (5, 1, 2, 4):
+    # Neither an empty slot nor a bad record after real data should retry.
+    store(memory, 6, event("D", 60, 1) + event("E", 0, 25))
+    store(memory, 7, event("D", 60, 1))  # Erased word follows.
+    slots = (5, 1, 2, 4, 6, 7)
+    for slot in slots:
         await start(dut, slot)
         await Timer(300, unit="us")
         assert flash.addresses[-1] == slot * SLOT_SIZE
@@ -290,7 +333,7 @@ async def erased_invalid_and_reset(dut):
     assert not int(dut.uio_out.value) & FLASH_CS
     await reset(dut, controls=(3 << 2) | 1)
     await Timer(300, unit="us")
-    assert flash.addresses == [5*SLOT_SIZE, SLOT_SIZE, 2*SLOT_SIZE, 4*SLOT_SIZE]
+    assert flash.addresses == [slot * SLOT_SIZE for slot in slots]
     assert_quiet(dut)
 
     await start(dut, 3)
@@ -418,11 +461,23 @@ async def check_builtin_song(dut, fast):
         if pitch == "R":
             assert len(edges) == rest_edge_count, "Audio toggled during a rest"
     assert elapsed_ns == (8 if fast else 16) * 1_000_000_000
-    await at_ns(onset + elapsed_ns + 500)
+    # Use the two existing full-score runs to exercise repeat and release.
+    # Return to slot 0 for a repeat at normal speed. Release S1 at 2x.
+    dut.ui_in.value = 0 if fast else 1
+    await at_ns(onset + elapsed_ns + 25)
     assert_quiet(dut)
+    await at_ns(onset + elapsed_ns + 500)
+    if fast:
+        assert_quiet(dut)
+    else:
+        assert int(dut.uo_out.value) == 0x80 | SEGMENTS["E"]
+        await with_timeout(FallingEdge(dut.audio_pin), 2, "ms")
+        assert abs(get_sim_time(unit="ns") - onset - elapsed_ns - 125 - 1_517_000) < 20
     recorder.cancel()
     bus_guard.cancel()
     if not fast:
+        await reset(dut, controls=1)
+        assert_quiet(dut)
         write_pin_wav(edges, onset, elapsed_ns)
         dut._log.info("Wrote %s from %d transitions on uo_out[7]", STEVE_WAV, len(edges) - 1)
 
@@ -458,6 +513,7 @@ async def flash_to_builtin_and_back(dut):
     cocotb.start_soon(flash.run())
 
     await start(dut, 4)
+    dut.ui_in.value = int(dut.ui_in.value) & ~1
     onset = await audio_rise(dut)
     await at_ns(onset + 320_300)
     assert_quiet(dut)
@@ -495,6 +551,7 @@ async def flashed_pickup_and_enharmonic_notes(dut):
     flash = SerialNor(dut, memory)
     cocotb.start_soon(flash.run())
     await start(dut, 3)
+    dut.ui_in.value = int(dut.ui_in.value) & ~1
     # The first event starts after shifting the 32-bit header and 32-bit record
     # at 8 MHz, then installing that record on the following project clock.
     first_event_ns = (int(get_sim_time(unit="ps")) + 129 * CLOCK_PS) // 1000
@@ -534,6 +591,7 @@ async def display_at_16mhz(dut):
         data += event("A", 0, 1) + event("C", 956, 2) + bytes(4)
         store(memory, 9, data)
         await start(dut, 9, fast)
+        dut.ui_in.value = int(dut.ui_in.value) & ~1
         await with_timeout(RisingEdge(dut.audio_pin), 12, "us")
         await Timer(25, unit="ns")
         assert int(dut.uo_out.value) == 0x80 | SEGMENTS["E"]

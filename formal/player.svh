@@ -9,7 +9,12 @@ always @(posedge clk) begin
             assert (state == IDLE && select_n && !active_event);
             assert (!sclk && !audio && segments == 0);
         end
-        assert (previous_start == (!$past(rst_n) || $past(start)));
+        if ($past(rst_n && take_record && active_event && next_units == 0)) begin
+            assert (!previous_start && state == IDLE);
+            assert (cue == start);
+        end else begin
+            assert (previous_start == (!$past(rst_n) || $past(start)));
+        end
         if ($past(rst_n)) begin
             if ($past(state == IDLE && (!start || previous_start)))
                 assert (state == IDLE);

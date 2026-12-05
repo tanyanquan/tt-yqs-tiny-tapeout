@@ -46,6 +46,7 @@ module slot_boundary;
         start = 1;
         repeat (3) @(negedge clk);
         if (cs_n !== 0) $fatal(1, "Missing slot 62 cue");
+        start = 0;  // One pass across both slots.
         // 32 command bits, 32 data bits, then one cycle to load the frame.
         repeat (128) begin
             @(negedge clk);
@@ -65,7 +66,7 @@ module slot_boundary;
         repeat (160) begin
             @(negedge clk);
             if (out !== 0 || cs_n !== 1 || sck !== 0 || edges != 32*(FRAMES+2))
-                $fatal(1, "Expected idle after stop with start still high");
+                $fatal(1, "Expected idle after stop with start released");
         end
         $display("PASS: slots 62 to 63, %0d PWM frames, %0d clocks, %0d ns MISO delay",
                  FRAMES, FRAMES*80, delay_ns);

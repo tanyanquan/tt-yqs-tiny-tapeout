@@ -145,9 +145,18 @@ module check_arty_profile #(parameter PROFILE = 0) (
         @(posedge jd[0]);
         if ($time-note_start != (FAST ? 5000 : 10000))
             $fatal(1, "%m wrong PWM frame length");
-        #200000;
+        // A held cue must read the same address again and restart on E4.
+        @(negedge jd[0]);
+        @(posedge audio);
+        #1;
+        if (jc !== (MUSELAB ? 8'h60 : 8'hf9))
+            $fatal(1, "%m repeat did not start on E4");
+        btn[1] = 1;
+        #100;
+        btn[1] = 0;
+        #10100000;
         if (audio !== 0 || jd !== 8'b11110z01 || jc !== (MUSELAB ? 8'hff : 0))
-            $fatal(1, "%m held start should leave song idle");
+            $fatal(1, "%m start held through reset must stay idle");
         done = 1;
     end
 endmodule
@@ -165,7 +174,7 @@ module test_arty_pmods;
         $finish;
     end
     initial begin
-        #55000000;
+        #65000000;
         $fatal(1, "Timed out waiting for built-in or SPI playback");
     end
 endmodule

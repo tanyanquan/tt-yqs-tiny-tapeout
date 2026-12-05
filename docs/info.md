@@ -37,11 +37,13 @@ An optional Tiny Tapeout QSPI Pmod supplies scores and recordings in slots 1–6
 
 | Input | Function |
 | --- | --- |
-| `ui_in[0]` | Start once on a rising edge while idle |
+| `ui_in[0]` | Raise S1 while idle to start. Hold high to loop. |
 | `ui_in[1]` | Low for normal score tempo or 100 kHz PWM, high for double tempo or 200 kHz PWM |
 | `ui_in[2]` to `ui_in[7]` | Slot selection, with weights 1, 2, 4, 8, 16 and 32 respectively |
 
-Set slot and speed before the cue. The chip latches both when it accepts start. The two-stage synchronizer passes switch bounce, so use a clean edge for short clips or empty slots. The seven-segment digit shows the written note letter, blanks on rests and idle, and shows A or an embedded animation for PWM.
+Lower S1 during playback for a single pass. Leaving S1 high repeats the built-in melody, flash score or PWM clip. The chip samples slot and speed at the start of each pass. A change during playback takes effect on the next pass. Reset stops playback and requires a fresh low-to-high transition.
+
+The two-stage synchronizer passes switch bounce, so use a clean edge for short clips or empty slots. The seven-segment digit shows the written note letter, blanks on rests and idle, and shows A or an embedded animation for PWM.
 
 ### Flash records
 
@@ -59,7 +61,7 @@ A four-bit counter advances the melody timers every 16 clocks. Pitch and duratio
 
 PWM drives the pin high for the encoded width, then low for the rest of the frame. Use widths 0–80 at 200 kHz (5 µs) or 0–160 at 100 kHz (10 µs). Idle and score rests drive low. Recorded silence uses 50% duty. At 200 kHz, `20 28 00 01` gives silence and `20 00 00 01` holds the pin low for one frame.
 
-Terminate every stream with `00 00 00 00`. Slots set only the starting address. Reads continue into adjacent slots and can wrap around flash. A duration of 0 or 65,535 stops playback, including erased flash. A zero half-period stops a sounding score note. Zero-width PWM is valid.
+Terminate every stream with `00 00 00 00`. Slots set only the starting address. Reads continue into adjacent slots and can wrap around flash. A zero duration ends the pass. If at least one event played and S1 is still high, the player starts a new pass. Flash playback has a short gap for the new SPI command and first record. An immediate stop, duration 65,535 (including erased flash), or a sounding score note with a zero half-period leaves the player idle until another cue. Zero-width PWM is valid.
 
 ## How to test
 
@@ -67,7 +69,7 @@ The following steps use seven-segment mode. For the aquarium, use the wiring and
 
 1. With power off, connect the Audio Pmod to **OUTPUT**. Choose Piezo for the sounder or Phono for the jack. Start at low volume. Leave **BIDIR** empty for the built-in test.
 2. Select the project at **16 MHz**. For ETR DIP control, set `mode = ASIC_MANUAL_INPUTS`, `clock_frequency = 16000000` and `uio_oe_pico = 0`. With all inputs low, hold `rst_n` low for at least one rising clock edge and release it. Allow three clocks with start low.
-3. Raise start. The digit shows E and Steve plays for 16 seconds. Holding start high must not repeat the song. Lower start, set bit 1 high and cue again for 8 seconds at the same pitch. Reset during playback stops it. Release start before cueing again.
+3. Raise S1. The digit shows E. Keep S1 high and check for another opening E4 after 16 seconds. Lower S1 during the repeat and let it finish. Set S2 high, then raise and lower S1 for one 8-second pass at the same pitch.
 4. For flash playback, power down and fit the QSPI Pmod on **BIDIR**. Follow the [flash guide](https://tinytapeout.com/guides/configure-flash-qspi-pmod/). Program the [demo library](https://github.com/tanyanquan/tt-yqs-tiny-tapeout#program-the-external-qspi-pmod) at byte 0 or a compact payload at its printed offset. Return the board to playback mode and reset. With bit 1 low, the demo library plays Harbor Lights in slot 1 for 8 seconds and Bubble Trail in slot 2 for 4 seconds.
 5. For recordings, match bit 1 to the encoded file. Use high for the default 200 kHz carrier recommended by the [Audio Pmod designer](https://github.com/MichaelBell/tt-audio-pmod) or low for a separate 100 kHz file encoded with `--normal`. Both settings use the same SPI clock.
 

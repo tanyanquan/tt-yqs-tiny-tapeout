@@ -2,7 +2,7 @@
 
 Steve sings an eight-bar melody and swims on an optional 160×80 MuseLab ST7735S LCD. With no Pmods, the demo board’s seven-segment digit shows his notes. See the [wiring guide](fpga/AQUARIUM.md) and [ASIC reset selection](docs/info.md#aquarium-mode).
 
-The one-tile GF180 player runs at **16 MHz**. Slot 0 plays the [eight-bar vocal melody](score/lead.txt) of Tomo’s *Le Poisson Steve* as square waves. The lead starts immediately on E4, holds D4 across bars 4 and 5, then stops after 16 seconds. For a live demo, play the backing track separately and cue the chip on the opening note.
+The one-tile GF180 player runs at **16 MHz**. Slot 0 plays the [eight-bar vocal melody](score/lead.txt) of Tomo’s *Le Poisson Steve* as square waves. One pass lasts 16 seconds at normal tempo. The lead starts immediately on E4 and holds D4 across bars 4 and 5. For a live demo, play the backing track separately and cue the chip on the opening note.
 
 An optional 16 MiB QSPI Pmod adds 63 starting addresses for scores and full-range PWM recordings. The player recognizes each record automatically. Both formats use the same project clock.
 
@@ -37,7 +37,7 @@ With the 16 MHz clock running, turn on only the listed switches and hold them th
 
 In `0xA8`, OUTPUT 6 pulses RESET# and OUTPUT 7 drives audio. The Audio Pmod pulls downstream pin 10 high. If the LCD takes reset on that contact, it relies on software reset. Test the stack before relying on it. The [wiring guide](fpga/AQUARIUM.md#wiring-with-the-power-disconnected) covers the reset jumper fallback.
 
-**After reset, clear the switches.** The aquarium starts swimming automatically. The wiring stays latched until the next reset. Choose a [slot and speed](#select-a-song), then raise S1 to cue playback. With no QSPI, leave S3–S8 off for the built-in tune. Lower S1 before each new cue.
+**After reset, clear the switches.** The aquarium starts swimming automatically. The wiring stays latched until the next reset. Choose a [slot and speed](#select-a-song), then raise S1 to cue playback. With no QSPI, leave S3–S8 off for the built-in tune. Lower S1 during the song for one pass, or leave it high to loop.
 
 **Note display** — Only normal mode shows letters or seven-segment animations on the digit. In all aquarium modes, the LCD uses those pins. Steve opens his mouth if any bit of the internal note or animation mask is set when the frame starts. The LCD does not draw the note letter.
 
@@ -54,8 +54,8 @@ In `0xA8`, OUTPUT 6 pulses RESET# and OUTPUT 7 drives audio. The Audio Pmod pull
 
 1. With power off, plug the Tiny Tapeout Audio Pmod into **OUTPUT**. Start at low volume. Leave **BIDIR** empty for slot 0.
 2. Select `tt_um_tanyanquan_le_poisson_steve` and run the project at **16 MHz**. On an ETR board use manual inputs for the DIP switches. Leave the controller’s bidirectional drivers off. See the [ETR setup guide](https://tinytapeout.com/guides/get-started-demoboard-etr/).
-3. Set all eight inputs low, pulse active-low reset, then raise `ui_in[0]`. The digit shows E. Leave start high to check that playback stops after one pass.
-4. Lower start, set `ui_in[1]` high and raise start again. Steve now lasts 8 seconds at the same pitch. Reset stops playback on the next clock edge. A start held through reset needs a fresh low-to-high transition.
+3. Set all eight inputs low, pulse active-low reset, then raise `ui_in[0]`. The digit shows E. Leave start high and listen for the opening E4 again after 16 seconds. Lower start during the repeat and let that pass finish.
+4. Set `ui_in[1]` high, raise start and lower it again. Steve plays once in 8 seconds at the same pitch. Reset stops playback on the next clock edge. A start held through reset needs a fresh low-to-high transition.
 
 For the ETR board’s physical DIP switches, add or update this section in the board’s `config.ini`. The [firmware](https://github.com/TinyTapeout/tt-micropython-firmware/blob/main/src/ttboard/demoboard.py) stops the project clock if a project section omits `clock_frequency`.
 
@@ -73,11 +73,11 @@ For a preview without hardware, download **test-results** from a successful [tes
 
 ## Select a song
 
-The Tiny Tapeout inputs and the Arty’s MuseLab switches use the same logical order. Set the slot and speed before the cue. Changes during playback take effect on the next cue.
+The Tiny Tapeout inputs and the Arty’s MuseLab switches use the same logical order. Set the slot and speed before the cue. The player samples both at the start of each pass, including repeats. For example, turning on S2 halfway through Steve doubles the tempo on the next pass.
 
 | Tiny Tapeout | MuseLab | Function |
 | --- | --- | --- |
-| `ui_in[0]` | S1 | Rising edge starts one playback. A second cue while busy is ignored. |
+| `ui_in[0]` | S1 | Raise while idle to start. Hold high to loop. Lower to finish the current pass. |
 | `ui_in[1]` | S2 | Low for normal score tempo or 100 kHz PWM. High for double tempo or 200 kHz PWM. |
 | `ui_in[2]` through `ui_in[7]` | S3 through S8 | Add the enabled weights 1, 2, 4, 8, 16 and 32, respectively. |
 
@@ -106,6 +106,8 @@ With power off, fit the memory Pmod on **BIDIR**. Use the [Tiny Tapeout Flasher]
 | `pack.py --onboard` | `0x400000` on an Arty A7-100T | 12 MiB library for the [onboard build](fpga/README.md#arty-a7-100t-onboard-flash) |
 
 **Never write the external image at address zero on the Arty’s onboard flash.** That address contains the boot bitstream. Verify the programmed range, disconnect the flasher and power off to restore the playback wiring shown above. A blank slot reads as erased flash and stops. With no flash attached, use slot 0 only.
+
+**Looping from flash.** Keep S1 high through the end of a score or PWM clip to start a fresh SPI read at the selected slot. Allow a brief gap while the player reads the first record. An empty slot, erased flash or an invalid note stops playback until a fresh cue.
 
 **Slots set the starting address only.** The player reads continuously across slot boundaries. End custom streams with `00 00 00 00`, as both encoders do. Without a stop, playback can run into another song or wrap to address zero on a flash that supports wraparound. On the Arty this could expose the boot data to playback even though the wrapper blocks direct cues into that region.
 

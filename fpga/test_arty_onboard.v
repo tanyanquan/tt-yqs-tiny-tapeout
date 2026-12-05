@@ -62,9 +62,26 @@ module test_arty_onboard;
         note_start = $time;
         @(negedge audio);
         if ($time - note_start != 1517000) $fatal(1, "Wrong E4 half period");
+        dip[1] = 1; // The next pass should resample S2.
         @(posedge cs_n);
         if ($time - note_start != 6400000) $fatal(1, "Wrong note duration");
-        $display("PASS: onboard CCLK handoff, Steve, reserved cue, slot 16 SPI read and audio");
+        @(negedge cs_n);
+        @(posedge audio);
+        note_start = $time;
+        // Changing to a reserved slot must block the next read, even if
+        // the selector returns to a playable slot without releasing S1.
+        dip = {6'd15, 2'b11};
+        @(negedge audio);
+        if ($time - note_start != 1517000) $fatal(1, "Repeat changed E4 pitch");
+        @(posedge cs_n);
+        if ($time - note_start != 3200000) $fatal(1, "Repeat did not sample S2");
+        expect_read = 0;
+        #1000;
+        dip = {6'd16, 2'b11};
+        #200000;
+        if (audio !== 0 || jc !== 8'hff || cs_n !== 1)
+            $fatal(1, "Reserved repeat must stay silent");
+        $display("PASS: onboard CCLK handoff, Steve, reserved cue and repeat, slot 16 looping and speed");
         $finish;
     end
     initial #85000000 $fatal(1, "Onboard flash test timed out");

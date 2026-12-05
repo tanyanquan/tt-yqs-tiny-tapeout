@@ -17,7 +17,7 @@ Start at low volume. **For slots 5 and 6, power down, remove the Audio Pmod and 
 
 ## Select a test
 
-Set S2 and the listed address switches before raising S1. Leave unlisted switches off and lower S1 between tests. On Tiny Tapeout, S1 through S8 correspond to `ui_in[0]` through `ui_in[7]`. Reset stops playback. Slot 63 needs all six address switches.
+Set S2 and the listed address switches before raising S1. Leave unlisted switches off. Lower S1 during playback to finish after one pass, or keep S1 high to repeat the test. On Tiny Tapeout, S1 through S8 correspond to `ui_in[0]` through `ui_in[7]`. Reset stops playback. Slot 63 needs all six address switches.
 
 | Slot | Address switches on | S2 | Expected output |
 | --- | --- | --- | --- |

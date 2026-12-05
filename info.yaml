@@ -27,7 +27,7 @@ project:
 # This section is for the datasheet/website. Use descriptive names (e.g., RX, TX, MOSI, SCL, SEG_A, etc.).
 pinout:
   # Inputs
-  ui[0]: "Start (rising edge)"
+  ui[0]: "Start on rising edge, hold to loop"
   ui[1]: "Low 1x / 100 kHz, high 2x / 200 kHz"
   ui[2]: "Start slot, bit 0"
   ui[3]: "Start slot, bit 1"

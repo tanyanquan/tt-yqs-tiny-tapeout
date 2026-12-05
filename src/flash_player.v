@@ -78,7 +78,10 @@ module flash_player (
             fast <= 1'b0;
             steve_index <= 6'd0;
         end else if (ce) begin
-            previous_start <= start;
+            // Re-arm only after a played sequence reaches its end marker.
+            // The next idle enable samples S1 and the selectors again.
+            // Empty, erased and invalid streams must not keep retrying.
+            previous_start <= start && !(take_record && active_event && next_units == 0);
             if (cue) begin
                 state <= (song == 0) ? READY : COMMAND;
                 select_n <= (song == 0);

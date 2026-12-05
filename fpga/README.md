@@ -29,7 +29,7 @@ The `muselab` build needs the switch module on JB to start playback. For a bare 
 1. Check the 35T or 100T marking. Run **one** matching command from the repository root in a Vivado shell. The onboard build also needs Python 3 on PATH. The commands build files only.
 2. Connect USB and open **Vivado → Hardware Manager → Open Target → Auto Connect**. Check that the FPGA part matches the board. Right-click the FPGA, choose **Program Device**, select the generated `.bit` and click **Program**. Wait for DONE.
 3. Turn all MuseLab switches OFF, tap **BTN1** to reset and leave S1 OFF for at least 10 ms. Flip **S1 ON**. Steve opens on E4 (about 329.6 Hz). D0, D3, D4, D5 and D6 light for E. D7 follows the audio. The tied D4 continues across bars 4 and 5.
-4. After playback, return S1 to OFF for at least 10 ms. Set the slot and S2 before raising S1 again. S2 OFF gives 16 seconds of Steve, S2 ON gives 8 seconds at the same pitch. BTN1 stops playback. Holding S1 ON through reset or the end of a song does not retrigger it.
+4. Leave S1 ON and listen for the opening E4 again after 16 seconds. Turn S1 OFF during the repeat to let that pass finish. For one fast pass, set S2 ON, raise S1 and lower it again. Steve plays for 8 seconds at the same pitch. BTN1 stops playback. If S1 stays ON through reset, switch it OFF and ON again to restart.
 
 | Profile | Build command | Generated bitstream |
 | --- | --- | --- |
@@ -47,11 +47,11 @@ For 35T board controls replace `100T` with `35T` in the last row. **JTAG program
 - **Board controls** use BTN0 to start, BTN2 held at the cue for fast timing and SW0–SW3 with weights 1, 2, 4, 8. JC is active high.
 - **Standard external switches** use `dip` in place of `muselab`. JB follows physical contact order 1, 2, 3, 4, 7, 8, 9, 10. The first two bits are start and speed. JC is active high.
 
-All profiles sample speed and slot at the debounced cue. A new cue during playback is ignored. For recorded audio, match S2 to the encoding of the clip.
+Hold S1 or BTN0 to loop. Allow 10 ms for each press and release to register. Release at least 10 ms before the end to avoid starting another pass. The player samples speed and slot at the start of every pass. For recorded audio, match S2 to the encoding of the clip.
 
 ## Arty A7-100T onboard flash
 
-The first 4 MiB are reserved for FPGA configuration. The wrapper redirects slot 0 to ROM and rejects cues for slots 1–15. Moving the slot switches while S1 stays ON cannot turn a rejected cue into a flash read. Slots 16–63 each start at a 256 KiB boundary.
+The first 4 MiB are reserved for FPGA configuration. The wrapper redirects slot 0 to ROM and rejects cues for slots 1–15. Selecting a reserved slot while S1 is ON cancels further repeats, even if you switch back. The current pass finishes. Turn S1 OFF before cueing a playable slot again. Slots 16–63 each start at a 256 KiB boundary.
 
 | Slot | Address switches ON | Default combined image | S2 OFF | S2 ON |
 | --- | --- | --- | --- | --- |

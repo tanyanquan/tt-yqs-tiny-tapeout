@@ -85,18 +85,23 @@ module arty_top #(
     wire double_speed = USE_DIP_PMOD ? dip_sync[1] : btn_sync[2];
     wire cs_n, mosi, sclk;
 `ifdef ARTY_ONBOARD_FLASH
-    // Consume a reserved cue even if the selector changes while S1 stays high.
+    // Pass the debounced level through for repeats. A reserved selection
+    // consumes the rest of this press, including any pending repeat.
     reg [3:0] startup_edges = 0;
     wire flash_ready = startup_edges[3];
-    reg previous_cue;
+    wire playable = (song == 0) || (song >= 16);
+    reg cue_blocked;
     always @(posedge clk80) begin
         if (!rst_n)
-            previous_cue <= 1'b1;
-        else if (ce)
-            previous_cue <= stable_cue;
+            cue_blocked <= 1'b1;
+        else if (ce) begin
+            if (!stable_cue)
+                cue_blocked <= 1'b0;
+            else if (!playable || !flash_ready)
+                cue_blocked <= 1'b1;
+        end
     end
-    wire playable = (song == 0) || (song >= 16);
-    wire start = stable_cue && !previous_cue && playable && flash_ready;
+    wire start = stable_cue && !cue_blocked && playable && flash_ready;
     wire miso = qspi_dq[1];
     assign qspi_dq = {2'b11, 1'bz, mosi};
     assign qspi_cs = !flash_ready || cs_n;
