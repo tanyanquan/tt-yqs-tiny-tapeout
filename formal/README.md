@@ -20,7 +20,7 @@ python3 formal/properties.py
 
 Download the matching GDS run's `tt_submission` artifact. Extract it so
 `build/routed/tt_submission/commit_id.json` and `build/routed/src/project.v`
-exist. The comparison checks all four RTL files against the checkout.
+exist. The comparison checks all five RTL files against the checkout.
 
 ```sh
 git clone https://github.com/google/globalfoundries-pdk-libs-gf180mcu_fd_sc_mcu7t5v0.git build/gf
@@ -53,7 +53,7 @@ physical correctness of the peripheral are outside these proofs.
   encoding. Net names and encoding can change after resynthesis. Investigate
   mapping changes before diagnosing an RTL bug. Never assume matching state.
   The miter proves this correspondence together with the outputs.
-  Power-only fillers and supply connections are excluded.
+  Pinless artwork, power-only fillers and supply connections are excluded.
   The flow imports the used standard cells' nominal Liberty Boolean functions
   from the pinned upstream GF180 library. It does not simulate timing.
   A negative control must first produce a base-case counterexample when

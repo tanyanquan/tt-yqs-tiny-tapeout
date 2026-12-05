@@ -195,7 +195,7 @@ In `0xAC` mode no pin carries audio. In seven-segment mode the decimal point sha
 
 ## Verify a tapeout revision
 
-The [project metadata](info.yaml) specifies one GF180 tile and a 16 MHz clock. The [physical design configuration](src/config.json) constrains the clock to 62.5 ns. The ASIC uses the four Verilog files in `info.yaml` without the fish artwork macro. The Arty MMCM, switch debounce and boot-flash guard live in the FPGA wrapper.
+The [project metadata](info.yaml) specifies one GF180 tile and a 16 MHz clock. The [physical design configuration](src/config.json) constrains the clock to 62.5 ns. The ASIC uses four logic files and a pinless artwork stub listed in `info.yaml`. The Arty MMCM, switch debounce and boot-flash guard live in the FPGA wrapper.
 
 1. Check the [RTL regression](test/README.md), [GDS and precheck](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/workflows/gds.yaml) and [datasheet build](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/workflows/docs.yaml) for the **same commit**. Inspect `tt_submission/stats/metrics.csv` for utilization, setup and hold slack, and slew and capacitance violations across all corners.
 2. Use [project 6783](https://app.tinytapeout.com/projects/6783) to [submit a passing revision](https://tinytapeout.com/guides/workshop/submit-your-design/). Pushing to GitHub alone does not update the shuttle.
@@ -205,6 +205,6 @@ At 8 MHz SPI the player captures MISO on the 16 MHz clock edge that drives SCK l
 
 ## Silicon art
 
-The aquarium design omits the 27 × 18 µm Metal4 fish. The original artwork is preserved here for reference. [Artwork generator](macros/draw_fish.py)
+The 27 × 18 µm Metal4 fish sits between power straps near the lower-left corner, away from the signal pins. Its 126 pixels have no electrical connections. The placement halo is 2 µm on each side. [Artwork generator](macros/draw_fish.py)
 
 ![Metal4 fish with feet swimming toward an eighth note](macros/fish.png)

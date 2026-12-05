@@ -13,7 +13,7 @@ build.mkdir(exist_ok=True)
 lib = '"' + args.liberty.as_posix() + '"'
 script = build / "area_asic.ys"
 log = script.with_suffix(".log")
-script.write_text(f"""read_verilog src/project.v src/flash_player.v src/steve_rom.v src/aquarium.v
+script.write_text(f"""read_verilog src/project.v src/ttgf_le_poisson_steve_art.v src/flash_player.v src/steve_rom.v src/aquarium.v
 synth -top tt_um_tanyanquan_le_poisson_steve -flatten -noabc
 dfflibmap -liberty {lib}
 abc -liberty {lib} -dont_use gf180mcu_fd_sc_mcu7t5v0__nor4_1 -dont_use gf180mcu_fd_sc_mcu7t5v0__nor3_1
