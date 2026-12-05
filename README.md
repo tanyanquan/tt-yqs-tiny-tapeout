@@ -6,6 +6,8 @@ The one-tile GF180 player runs at **16 MHz**. Slot 0 plays the [eight-bar vocal 
 
 An optional 16 MiB QSPI Pmod adds 63 starting addresses for scores and full-range PWM recordings. The player recognizes each record automatically. Both formats use the same project clock.
 
+Try [Steve’s jukebox](jukebox/README.md) for 42 melodies, six medleys and an offline switch guide with audio previews. With this optional library installed, slot 63 plays the whole collection in about 20 minutes.
+
 ## Choose your Pmods
 
 Power off before wiring. Check the connector orientation, 3.3 V and ground pins, and clearance between modules. **Audio** means the Tiny Tapeout Audio Pmod with its pass-through header. An arrow means the second module plugs into the first. These are the intended Tiny Tapeout connections. See [what has been tested](#what-has-been-tested) before stacking modules.

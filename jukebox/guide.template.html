@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steve’s jukebox · Arty A7</title>
+<style>
+:root{--sea:#103e41;--ink:#143638;--teal:#126e67;--pale:#ddf5eb;--gold:#ffce76;--muted:#496664;--mono:ui-monospace,Consolas,monospace}
+*{box-sizing:border-box}body{background:#faf8ef;color:var(--ink);font:16px/1.45 system-ui,"Segoe UI",sans-serif;margin:0}
+h1,h2,p{margin:0}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}button{border:none;background:none;padding:0}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #dc7734;outline-offset:3px}main{width:min(1120px,94%);margin:auto;padding:28px 0 36px}
+header,.flex,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:2px solid var(--ink);padding-bottom:20px;margin-bottom:24px}
+.tag,.slot,.switch,.clock,#count{font:700 12px/1.3 var(--mono);letter-spacing:.09em;text-transform:uppercase}
+.tag{color:var(--teal)}h1{font-size:clamp(34px,5vw,54px);letter-spacing:-.065em;line-height:1.08;margin-top:5px}
+header svg{width:clamp(80px,12vw,136px);fill:var(--teal)}
+#all{border:1px solid #a7bcb4;padding:10px 16px;border-radius:22px;font-size:14px;font-weight:700;white-space:nowrap}#all:hover{background:var(--pale)}
+.layout{display:grid;grid-template-columns:1fr 1.1fr;align-items:start;gap:clamp(18px,3.5vw,46px)}
+aside{position:sticky;top:18px;min-width:0}.deck{color:#fff;background:var(--sea);padding:clamp(15px,2.4vw,28px);border-radius:24px;box-shadow:0 5px 0 #083033}
+.deck .tag{color:#9ce3cf}h2{font-size:clamp(25px,3.5vw,36px);letter-spacing:-.045em;line-height:1.1;overflow-wrap:anywhere;margin:18px 0 6px}
+#credit{color:#d0e4df;font-size:15px}#slot{font:800 17px var(--mono);letter-spacing:.04em;color:var(--gold)}
+.actions{justify-content:flex-start;margin:23px 0 13px}.actions button{border-radius:99px;font-weight:700;line-height:1.2;min-height:43px;padding:10px 17px;white-space:nowrap;font-size:15px}
+#preview{color:#123737;background:var(--gold)}#preview:hover{background:#ffe1a1}
+#speed{border:1px solid #749a94;color:#f2ffff}#speed[aria-pressed=true]{background:var(--pale);color:var(--ink)}
+.clock{margin-left:auto;font-size:13px;letter-spacing:.02em;white-space:nowrap;font-variant-numeric:tabular-nums}#elapsed{color:#a6dbce}
+#bar{height:4px;background:#366164;overflow:hidden;border-radius:5px;margin-bottom:27px}#progress{height:100%;background:var(--gold);width:0}
+#switches{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin:14px 0 12px}
+.switch{display:grid;justify-items:center;gap:7px;font-size:13px;color:#d1e6e2;letter-spacing:.025em}
+.switch i{display:block;width:min(33px,96%);height:60px;border-radius:6px;background:#082a2b;border:1px solid #557771;padding:4px;box-shadow:inset 0 2px 4px #0004}
+.switch i:before{content:"";display:block;height:22px;background:#a2bcb8;border-radius:3px;margin-top:28px;box-shadow:0 2px 0 #4d7470}
+.switch b{font-size:11px;color:#b4ccc8}
+.switch.on i:before{margin:0;background:var(--gold);box-shadow:0 2px 0 #c3802e}
+.switch.on b,.switch.on{color:var(--gold)}
+#pattern{font-size:15px;color:var(--gold);font-weight:700;text-align:center;margin-top:15px}#cue{border-top:1px solid #376365;padding-top:13px;margin-top:15px;font-size:14px;color:#d7e9e6}#cue strong{color:white}
+.help{margin:21px 6px 0;color:var(--muted);font-size:14px}.help strong{color:var(--ink)}
+#warning{font-size:14px;color:var(--gold)}
+section{min-width:0}.filters{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px}
+input,select{background:white;min-width:0;border:1px solid #b9c9be;border-radius:12px;height:45px;padding:0 12px;font-size:16px}input::placeholder{color:#677a76}
+#count{display:block;color:var(--muted);margin:17px 5px 7px}
+.track{display:grid;grid-template-columns:38px 1fr auto;align-items:center;text-align:left;gap:12px;width:100%;padding:12px;border-bottom:1px solid #d7dfd6;min-height:65px}
+.slot{color:#2f655f;background:#e5ede5;border-radius:8px;padding:9px 0;text-align:center;font-size:14px;letter-spacing:0}
+.track .name{display:block;font-weight:690;line-height:1.24;overflow-wrap:anywhere}.track small{display:block;color:var(--muted);margin-top:3px;font-size:13px;line-height:1.3}
+.track:hover{background:#eef2e9}.track[aria-pressed=true]{background:#d6efe5;border-color:transparent;border-radius:12px}.track[aria-pressed=true] .slot{background:var(--teal);color:#fff}.track .clock{color:var(--muted)}
+#list p{margin:20px 5px}
+@media(max-width:785px){main{width:min(95%,560px);padding-top:16px}.layout{display:block}aside{position:static;scroll-margin-top:10px}header{margin-bottom:15px;padding-bottom:12px}.deck{border-radius:17px}.actions{margin-top:16px;gap:7px}.actions button{padding:9px 12px;font-size:14px}#bar{margin-bottom:18px}.help{margin:16px 4px 19px}h2{margin-top:10px}#switches{margin:10px 0}.switch{gap:5px}.switch i{height:52px}.switch i:before{height:19px;margin-top:23px}#pattern,#cue{margin-top:10px}#cue{padding-top:10px}#all{padding:8px 10px;font-size:13px}header svg{display:none}.track{padding:12px 6px;gap:8px}.tag,#count{font-size:11px}}
+@media(max-width:390px){.clock{font-size:12px}.actions button{padding:8px 10px}.actions{flex-wrap:wrap}header{gap:4px}h1{font-size:28px}.tag{letter-spacing:.04em}.switch{font-size:12px}input,select{padding:0 6px}}
+@media(max-height:655px){aside{position:static}}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="tag">Arty A7 · MuseLab JB</div><h1>Steve’s jukebox</h1></div><svg viewBox="0 0 125 80" aria-hidden="true"><path d="M105 5h4v4h-4zM110 5h4v4h-4zM115 5h4v4h-4zM105 10h4v4h-4zM115 10h4v4h-4zM50 15h4v4h-4zM55 15h4v4h-4zM105 15h4v4h-4zM45 20h4v4h-4zM50 20h4v4h-4zM55 20h4v4h-4zM60 20h4v4h-4zM100 20h4v4h-4zM105 20h4v4h-4zM35 25h4v4h-4zM40 25h4v4h-4zM45 25h4v4h-4zM50 25h4v4h-4zM55 25h4v4h-4zM60 25h4v4h-4zM65 25h4v4h-4zM70 25h4v4h-4zM75 25h4v4h-4zM80 25h4v4h-4zM0 30h4v4h-4zM30 30h4v4h-4zM35 30h4v4h-4zM40 30h4v4h-4zM45 30h4v4h-4zM50 30h4v4h-4zM55 30h4v4h-4zM60 30h4v4h-4zM65 30h4v4h-4zM80 30h4v4h-4zM85 30h4v4h-4zM90 30h4v4h-4zM0 35h4v4h-4zM5 35h4v4h-4zM25 35h4v4h-4zM30 35h4v4h-4zM35 35h4v4h-4zM40 35h4v4h-4zM45 35h4v4h-4zM50 35h4v4h-4zM55 35h4v4h-4zM60 35h4v4h-4zM65 35h4v4h-4zM80 35h4v4h-4zM85 35h4v4h-4zM90 35h4v4h-4zM95 35h4v4h-4zM0 40h4v4h-4zM5 40h4v4h-4zM10 40h4v4h-4zM15 40h4v4h-4zM20 40h4v4h-4zM25 40h4v4h-4zM30 40h4v4h-4zM35 40h4v4h-4zM40 40h4v4h-4zM45 40h4v4h-4zM50 40h4v4h-4zM55 40h4v4h-4zM60 40h4v4h-4zM65 40h4v4h-4zM70 40h4v4h-4zM75 40h4v4h-4zM80 40h4v4h-4zM85 40h4v4h-4zM90 40h4v4h-4zM95 40h4v4h-4zM100 40h4v4h-4zM0 45h4v4h-4zM5 45h4v4h-4zM10 45h4v4h-4zM15 45h4v4h-4zM20 45h4v4h-4zM25 45h4v4h-4zM30 45h4v4h-4zM35 45h4v4h-4zM40 45h4v4h-4zM45 45h4v4h-4zM50 45h4v4h-4zM55 45h4v4h-4zM60 45h4v4h-4zM65 45h4v4h-4zM70 45h4v4h-4zM75 45h4v4h-4zM80 45h4v4h-4zM85 45h4v4h-4zM0 50h4v4h-4zM5 50h4v4h-4zM25 50h4v4h-4zM30 50h4v4h-4zM35 50h4v4h-4zM40 50h4v4h-4zM45 50h4v4h-4zM50 50h4v4h-4zM55 50h4v4h-4zM60 50h4v4h-4zM65 50h4v4h-4zM70 50h4v4h-4zM75 50h4v4h-4zM80 50h4v4h-4zM85 50h4v4h-4zM90 50h4v4h-4zM0 55h4v4h-4zM30 55h4v4h-4zM35 55h4v4h-4zM40 55h4v4h-4zM45 55h4v4h-4zM50 55h4v4h-4zM55 55h4v4h-4zM60 55h4v4h-4zM65 55h4v4h-4zM70 55h4v4h-4zM75 55h4v4h-4zM40 60h4v4h-4zM65 60h4v4h-4zM35 65h4v4h-4zM70 65h4v4h-4zM30 70h4v4h-4zM35 70h4v4h-4zM70 70h4v4h-4zM75 70h4v4h-4zM80 70h4v4h-4z"/></svg><button id="all">All songs ↗</button></header>
+<div class="layout">
+<aside id="deck">
+<div class="deck">
+<div class="flex"><span id="slot"></span><span class="tag" id="category"></span></div>
+<div aria-live="polite"><h2 id="title"></h2><p id="credit"></p></div>
+<div class="actions"><button id="preview">▶ Preview</button><button id="speed" aria-pressed="false">2× speed</button><span class="clock"><span id="elapsed"></span><span id="duration"></span></span></div>
+<div id="bar"><div id="progress"></div></div><p role="status" id="warning"></p>
+<div class="tag">Set the switches · S1 stays off</div>
+<div id="switches" aria-label="Switch positions before starting"></div>
+<div id="pattern"></div>
+<div id="cue"><strong>Raise S1 to play.</strong> Lower it after the music starts for one pass, or leave it on to loop.<span id="special"></span></div>
+</div>
+<p class="help"><strong>On the Arty</strong> · Lower S1 before changing tracks. To stop and reset to normal mode, turn all switches off and tap BTN1. Slots 1–15 are reserved for boot.</p>
+<p class="help"><strong>In this guide</strong> · Preview plays on your device. Match the switches by hand on the board. Start at low volume.</p>
+</aside>
+<section aria-label="Track library">
+<div class="filters"><input id="search" type="search" aria-label="Search titles, credits or slots" placeholder="Find a song or slot"><select id="filter" aria-label="Filter by collection"><option value="">All collections</option></select></div>
+<span id="count" aria-live="polite"></span><div id="list"></div>
+</section>
+</div>
+</main>
+<script>
+const songs = __TRACKS__;
+const $=id=>document.getElementById(id);
+let selected=songs.find(s=>s.slot===16)||songs[0],fast=false,ctx,session=null,token=0;
+const rate=()=>fast?2:1, pad=n=>String(n).padStart(2,'0');
+const clock=s=>Math.floor(s/60)+':'+pad(Math.floor(s%60));
+function positions(slot,double){return Array.from({length:8},(_,i)=>i<2?(i===1&&double):!!(slot&(1<<(i-2))))}
+function render(){
+ $('slot').textContent='SLOT '+pad(selected.slot);$('category').textContent=selected.group;
+ $('title').textContent=selected.title;$('credit').textContent=selected.credit;
+ $('duration').textContent=clock(Math.round(selected.seconds/rate()));
+ $('speed').setAttribute('aria-pressed',fast);$('speed').textContent=fast?'✓ 2× speed':'2× speed';
+ let bits=positions(selected.slot,fast);
+ $('switches').innerHTML=bits.map((on,i)=>'<div class="switch '+(on?'on':'')+'">S'+(i+1)+'<i></i><b>'+(on?'ON':'OFF')+'</b></div>').join('');
+ let active=bits.flatMap((b,i)=>b?['S'+(i+1)]:[]);
+ $('pattern').textContent=active.length?'Turn on '+active.join(' + '):'Start with all switches off';
+ $('special').textContent=selected.slot===0?' Held loops last '+(fast?'10.590':'21.181')+' s. Lower S1 during the closing silence to end it early.':'';
+ renderList();
+}
+function normalize(s){return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’']/g,'')}
+function renderList(){
+ let q=normalize($('search').value.trim()),g=$('filter').value;
+ let matches=songs.filter(s=>(!g||s.group===g)&&normalize(s.title+' '+s.credit+' '+pad(s.slot)).includes(q));
+ $('count').textContent=matches.length+' of '+songs.length+' selections';
+ let list=$('list');list.replaceChildren();
+ if(!matches.length){let p=document.createElement('p');p.textContent='No matches. Try another title or choose All collections.';list.append(p)}
+ for(let song of matches){
+ let b=document.createElement('button');b.className='track';b.setAttribute('aria-pressed',selected===song);
+ b.innerHTML='<span class="slot"></span><span><span class="name"></span><small></small></span><span class="clock"></span>';
+ b.querySelector('.slot').textContent=pad(song.slot);b.querySelector('.name').textContent=song.title;
+ b.querySelector('small').textContent=song.credit;b.querySelector('.clock').textContent=clock(Math.round(song.seconds/rate()));
+ b.onclick=()=>choose(song);list.append(b);
+ }
+}
+function choose(song){stop();selected=song;render();$('preview').focus({preventScroll:true});if(matchMedia('(max-width:785px), (max-height:655px)').matches)$('deck').scrollIntoView({block:'start'})}
+function stop(){
+ token++;if(session){let s=session;session=null;clearInterval(s.timer);s.gain.gain.cancelScheduledValues(ctx.currentTime);s.gain.gain.setTargetAtTime(0,ctx.currentTime,.003);s.osc.stop(ctx.currentTime+.025);s.osc.onended=()=>{s.osc.disconnect();s.gain.disconnect()}}
+ $('preview').textContent='▶ Preview';$('progress').style.width='0%';$('elapsed').textContent='';$('warning').textContent='';
+}
+async function preview(){
+ if(session){stop();return}
+ let serial=++token;
+ try{
+ ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();if(serial!==token)return;
+ $('warning').textContent='';let osc=ctx.createOscillator(),gain=ctx.createGain();
+ osc.type='square';gain.gain.value=0;osc.connect(gain).connect(ctx.destination);
+ let begin=ctx.currentTime+.05,t=begin,i=0,events=selected.events,speed=rate();
+ session={osc,gain};osc.start(begin);$('preview').textContent='■ Stop';
+ function update(){
+ if(serial!==token)return;
+ let now=ctx.currentTime;
+ while(i<events.length&&t<now+2){
+ let [hz,duration]=events[i++],length=duration/speed,end=t+length,fade=Math.min(.003,length/4);
+ if(hz>0&&end>now){
+ osc.frequency.setValueAtTime(hz,t);
+ gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(.035,t+fade);
+ gain.gain.setValueAtTime(.035,end-fade);gain.gain.linearRampToValueAtTime(0,end);
+ }t=end;
+ }
+ let played=Math.max(0,now-begin);$('progress').style.width=Math.min(100,played*speed/selected.seconds*100)+'%';$('elapsed').textContent=clock(played)+' / ';
+ if(i>=events.length&&now>=t)stop();
+ }
+ session.timer=setInterval(update,70);update();
+ }catch(e){stop();$('warning').textContent='Preview unavailable. Open this file in a browser with sound enabled.'}
+}
+for(let group of new Set(songs.map(s=>s.group)))$('filter').add(new Option(group,group));
+$('filter').onchange=renderList;$('search').oninput=renderList;$('speed').onclick=()=>{stop();fast=!fast;render()};
+$('preview').onclick=preview;$('all').onclick=()=>{let s=songs.find(s=>s.slot===63);if(s){$('filter').value='';$('search').value='';choose(s)}};
+window.addEventListener('pagehide',stop);render();
+</script>
+</body>
+</html>

@@ -1,0 +1,296 @@
+[
+  {
+    "slot": 16,
+    "title": "Für Elise",
+    "credit": "Ludwig van Beethoven, WoO 59",
+    "bpm": 72,
+    "notes": "E5:1 D#5:1 E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 A4:2 R:1 C4:1 E4:1 A4:1 B4:2 R:1 E4:1 G#4:1 B4:1 C5:2 R:1 E4:1 E5:1 D#5:1 E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 A4:2 R:1 C4:1 E4:1 A4:1 B4:2 R:1 E4:1 C5:1 B4:1 A4:4 A4:2 R:1 B4:1 C5:1 D5:1 E5:3 G4:1 F5:1 E5:1 D5:3 F4:1 E5:1 D5:1 C5:3 E4:1 D5:1 C5:1 B4:2 R:1 E4:1 E5:1 R:2 E5:1 E6:1 R:2 D#5:1 E5:2 R:1 D#5:1 E5:1 D#5:1 E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 A4:2 R:1 C4:1 E4:1 A4:1 B4:2 R:1 E4:1 G#4:1 B4:1 C5:2 R:1 E4:1 E5:1 D#5:1 E5:1 D#5:1 E5:1 B4:1 D5:1 C5:1 A4:2 R:1 C4:1 E4:1 A4:1 B4:2 R:1 E4:1 C5:1 B4:1 A4:4"
+  },
+  {
+    "slot": 17,
+    "title": "Rondo alla Turca",
+    "credit": "Wolfgang Amadeus Mozart, K. 331",
+    "bpm": 112,
+    "notes": "B3:1 A3:1 G#3:1 A3:1 C4:2 R:2 D4:1 C4:1 B3:1 C4:1 E4:2 R:2 F4:1 E4:1 D#4:1 E4:1 B4:1 A4:1 G#4:1 A4:1 B4:1 A4:1 G#4:1 A4:1 C5:4 A4:2 C5:2 B4:2 A4:2 G4:2 A4:2 B4:2 A4:2 G4:2 A4:2 B4:2 A4:2 G4:2 F#4:2 E4:4 E4:2 F4:2 G4:2 G4:2 A4:1 G4:1 F4:1 E4:1 D4:4 E4:2 F4:2 G4:2 G4:2 A4:1 G4:1 F4:1 E4:1 D4:4 C4:2 D4:2 E4:2 E4:2 F4:1 E4:1 D4:1 C4:1 B3:4 C4:2 D4:2 E4:2 E4:2 F4:1 E4:1 D4:1 C4:1 B3:4 B3:1 A3:1 G#3:1 A3:1 C4:2 R:2 D4:1 C4:1 B3:1 C4:1 E4:2 R:2 F4:1 E4:1 D#4:1 E4:1 B4:1 A4:1 G#4:1 A4:1 B4:1 A4:1 G#4:1 A4:1 C5:2 R:2 A4:2 B4:2 C5:2 B4:2 A4:2 G#4:2 A4:2 E4:2 F4:2 D4:2 C4:4 B3:3 R:1 A3:4 A4:2 B4:2 C#5:4 A4:2 B4:2 C#5:2 B4:2 A4:2 G#4:2 F#4:2 G#4:2 A4:2 B4:2 G#4:2 E4:2 A4:2 B4:2 C#5:4 A4:2 B4:2 C#5:2 B4:2 A4:2 G#4:2 F#4:2 B4:2 G#4:2 E4:2 A4:4"
+  },
+  {
+    "slot": 18,
+    "title": "Ode to Joy",
+    "credit": "Beethoven",
+    "bpm": 116,
+    "notes": "E4:4 E4:4 F4:4 G4:4 G4:4 F4:4 E4:4 D4:4 C4:4 C4:4 D4:4 E4:4 E4:6 D4:2 D4:8 E4:4 E4:4 F4:4 G4:4 G4:4 F4:4 E4:4 D4:4 C4:4 C4:4 D4:4 E4:4 D4:6 C4:2 C4:8 D4:4 D4:4 E4:4 C4:4 D4:4 E4:2 F4:2 E4:4 C4:4 D4:4 E4:2 F4:2 E4:4 D4:4 C4:4 D4:4 G3:8 E4:4 E4:4 F4:4 G4:4 G4:4 F4:4 E4:4 D4:4 C4:4 C4:4 D4:4 E4:4 D4:6 C4:2 C4:8"
+  },
+  {
+    "slot": 19,
+    "title": "Minuet in G",
+    "credit": "Christian Petzold",
+    "bpm": 125,
+    "notes": "D5:4 G4:2 A4:2 B4:2 C5:2 D5:4 G4:4 G4:4 E5:4 C5:2 D5:2 E5:2 F#5:2 G5:4 G4:4 G4:4 C5:4 B4:2 C5:2 D5:2 B4:2 A4:4 G4:2 A4:2 B4:2 G4:2 F#4:4 G4:2 A4:2 B4:2 G4:2 A4:12 D5:4 G4:2 A4:2 B4:2 C5:2 D5:4 G4:4 G4:4 E5:4 C5:2 D5:2 E5:2 F#5:2 G5:4 G4:4 G4:4 C5:4 B4:2 C5:2 D5:2 B4:2 A4:4 G4:2 A4:2 B4:2 G4:2 A4:4 B4:2 A4:2 G4:2 F#4:2 G4:12"
+  },
+  {
+    "slot": 20,
+    "title": "Eine kleine Nachtmusik",
+    "credit": "Mozart",
+    "bpm": 132,
+    "notes": "G4:4 R:2 D4:2 G4:4 R:2 D4:2 G4:2 D4:2 G4:2 B4:2 D5:4 R:4 C5:4 R:2 A4:2 C5:4 R:2 A4:2 C5:2 A4:2 F#4:2 A4:2 D4:4 R:4 G4:2 R:2 G4:2 A4:2 B4:2 B4:2 B4:2 C5:2 D5:2 D5:2 D5:2 E5:2 C5:2 B4:2 A4:2 G4:2 A4:2 B4:2 C5:2 A4:2 B4:2 A4:2 G4:2 F#4:2 G4:8 R:4 G4:4 R:2 D4:2 G4:4 R:2 D4:2 G4:2 D4:2 G4:2 B4:2 D5:4 R:4 C5:4 R:2 A4:2 C5:4 R:2 A4:2 C5:2 A4:2 F#4:2 A4:2 D4:4 R:4 G4:2 R:2 G4:2 A4:2 B4:2 B4:2 B4:2 C5:2 D5:2 D5:2 D5:2 E5:2 C5:2 B4:2 A4:2 G4:2 A4:2 B4:2 C5:2 A4:2 B4:2 A4:2 G4:2 F#4:2 G4:8"
+  },
+  {
+    "slot": 21,
+    "title": "In the Hall of the Mountain King",
+    "credit": "Grieg",
+    "bpm": 113,
+    "notes": "B3:2 C#4:2 D4:2 E4:2 F#4:2 D4:2 F#4:4 F4:2 C#4:2 F4:4 E4:2 C4:2 E4:4 B3:2 C#4:2 D4:2 E4:2 F#4:2 D4:2 F#4:2 B4:2 A4:2 F#4:2 D4:2 F#4:2 A4:8 B3:2 C#4:2 D4:2 E4:2 F#4:2 D4:2 F#4:4 F4:2 C#4:2 F4:4 E4:2 C4:2 E4:4 B3:2 C#4:2 D4:2 E4:2 F#4:2 D4:2 F#4:2 B4:2 A4:2 F#4:2 D4:2 F#4:2 B4:8 B3:2 C#4:2 D4:2 E4:2 F#4:2 D4:2 F#4:4 F4:2 C#4:2 F4:4 E4:2 C4:2 E4:4 B3:2 C#4:2 D4:2 E4:2 F#4:2 D4:2 F#4:2 B4:2 A4:2 F#4:2 D4:2 F#4:2 A4:8 B3:2 C#4:2 D4:2 E4:2 F#4:2 D4:2 F#4:4 F4:2 C#4:2 F4:4 E4:2 C4:2 E4:4 B3:2 C#4:2 D4:2 E4:2 F#4:2 D4:2 F#4:2 B4:2 A4:2 F#4:2 D4:2 F#4:2 B4:8"
+  },
+  {
+    "slot": 22,
+    "title": "William Tell • Finale",
+    "credit": "Rossini",
+    "bpm": 142,
+    "notes": "G4:2 G4:2 G4:2 G4:1 G4:1 G4:2 G4:1 G4:1 G4:2 G4:1 G4:1 C5:4 G4:4 E4:4 C4:4 G4:2 G4:1 G4:1 G4:2 G4:1 G4:1 G4:2 G4:1 G4:1 C5:2 E4:2 G4:2 C5:2 E5:4 D5:4 B4:4 G4:4 G4:2 G4:2 G4:2 G4:1 G4:1 G4:2 G4:1 G4:1 G4:2 G4:1 G4:1 C5:4 G4:4 E4:4 C4:4 G4:2 G4:1 G4:1 G4:2 G4:1 G4:1 G4:2 G4:1 G4:1 C5:2 E4:2 G4:2 C5:2 E5:4 D5:2 B4:2 C5:8 G4:2 G4:2 G4:2 G4:1 G4:1 G4:2 G4:1 G4:1 G4:2 G4:1 G4:1 C5:4 G4:4 E4:4 C4:4 G4:2 G4:1 G4:1 G4:2 G4:1 G4:1 C5:2 G4:2 E4:2 G4:2 C5:8"
+  },
+  {
+    "slot": 23,
+    "title": "Canon in D",
+    "credit": "Pachelbel",
+    "bpm": 88,
+    "notes": "F#5:8 E5:8 D5:8 C#5:8 B4:8 A4:8 B4:8 C#5:8 D5:8 C#5:8 B4:8 A4:8 G4:8 F#4:8 G4:8 E4:8 D4:4 F#4:4 A4:4 G4:4 F#4:4 D4:4 F#4:4 E4:4 D4:4 B3:4 D4:4 A4:4 G4:4 B4:4 A4:4 G4:4 F#4:4 D4:4 E4:4 C#5:4 D5:4 F#5:4 A5:4 A4:4 B4:4 G4:4 A4:4 F#4:4 D4:4 D5:4 D5:12"
+  },
+  {
+    "slot": 24,
+    "title": "Wiegenlied • Lullaby",
+    "credit": "Brahms",
+    "bpm": 94,
+    "notes": "E4:2 E4:2 G4:6 E4:2 E4:4 G4:8 E4:2 G4:2 C5:4 B4:6 A4:2 A4:4 G4:8 D4:2 E4:2 F4:4 D4:4 D4:2 E4:2 F4:8 D4:2 F4:2 B4:2 A4:2 G4:4 B4:4 C5:12 C4:2 C4:2 C5:8 A4:2 F4:2 G4:8 E4:2 C4:2 F4:4 G4:4 A4:4 G4:8 C4:2 C4:2 C5:8 A4:2 F4:2 G4:8 E4:2 C4:2 F4:2 G4:2 F4:4 E4:4 D4:4 C4:12"
+  },
+  {
+    "slot": 25,
+    "title": "Spring • The Four Seasons",
+    "credit": "Vivaldi",
+    "bpm": 116,
+    "notes": "E4:4 G#4:2 G#4:2 G#4:4 F#4:2 E4:2 B4:6 B4:1 A4:1 G#4:2 G#4:2 G#4:4 F#4:2 E4:2 B4:6 B4:1 A4:1 G#4:2 A4:2 B4:2 A4:2 G#4:2 F#4:2 E4:4 F#4:2 G#4:2 A4:2 G#4:2 F#4:2 E4:2 D#4:4 B3:4 E4:8 R:4 E4:4 G#4:2 G#4:2 G#4:4 F#4:2 E4:2 B4:6 B4:1 A4:1 G#4:2 G#4:2 G#4:4 F#4:2 E4:2 B4:6 B4:1 A4:1 G#4:2 A4:2 B4:2 A4:2 G#4:2 F#4:2 E4:4 F#4:2 G#4:2 A4:2 G#4:2 F#4:2 E4:2 D#4:4 B3:4 E4:8"
+  },
+  {
+    "slot": 26,
+    "title": "The Blue Danube",
+    "credit": "Johann Strauss II",
+    "bpm": 162,
+    "notes": "C4:4 E4:4 G4:4 G4:8 R:4 G5:8 R:4 G5:8 R:4 E5:8 R:4 E5:8 R:4 C4:4 E4:4 G4:4 G4:8 R:4 G5:8 R:4 G5:8 R:4 F5:8 R:4 F5:8 R:4 B3:4 D4:4 G4:4 G4:8 R:4 F5:8 R:4 F5:8 R:4 D5:8 R:4 D5:8 R:4 B3:4 D4:4 G4:4 G4:8 R:4 F5:8 R:4 F5:8 R:4 E5:8 R:4 E5:8 R:4 C4:4 E4:4 G4:4 G4:8 R:4 G5:8 R:4 G5:8 R:4 E5:8 R:4 E5:8 R:4 C4:4 E4:4 G4:4 G4:8 R:4 G5:8 R:4 G5:8 R:4 F5:8 R:4 F5:8 R:4 D5:4 E4:4 G4:4 C5:12"
+  },
+  {
+    "slot": 27,
+    "title": "Can-can • Galop infernal",
+    "credit": "Offenbach",
+    "bpm": 155,
+    "notes": "C4:4 D4:2 E4:2 F4:2 G4:2 A4:2 B4:2 C5:2 B4:2 A4:2 B4:2 G4:4 G4:4 A4:2 G4:2 F4:2 G4:2 E4:4 E4:4 F4:2 E4:2 D4:2 E4:2 C4:4 C4:4 C4:4 D4:2 E4:2 F4:2 G4:2 A4:2 B4:2 C5:2 B4:2 A4:2 B4:2 G4:4 G4:4 A4:2 G4:2 F4:2 G4:2 E4:4 E4:4 D4:2 E4:2 F4:2 D4:2 C4:8 C4:4 D4:2 E4:2 F4:2 G4:2 A4:2 B4:2 C5:2 B4:2 A4:2 B4:2 G4:4 G4:4 A4:2 G4:2 F4:2 G4:2 E4:4 E4:4 F4:2 E4:2 D4:2 E4:2 C4:4 C4:4 C4:4 D4:2 E4:2 F4:2 G4:2 A4:2 B4:2 C5:2 B4:2 A4:2 B4:2 G4:4 G4:4 A4:2 G4:2 F4:2 G4:2 E4:4 E4:4 D4:2 E4:2 F4:2 D4:2 C4:8"
+  },
+  {
+    "slot": 28,
+    "title": "Habanera • Carmen",
+    "credit": "Bizet",
+    "bpm": 94,
+    "notes": "D5:3 C#5:1 C5:2 B4:2 Bb4:2 A4:2 G#4:2 A4:2 Bb4:2 A4:2 G4:2 F4:2 E4:4 D4:4 D5:3 C#5:1 C5:2 B4:2 Bb4:2 A4:2 G#4:2 A4:2 E4:2 F4:2 G4:2 A4:2 Bb4:4 A4:4 R:4 D5:3 C#5:1 C5:2 B4:2 Bb4:2 A4:2 G#4:2 A4:2 Bb4:2 A4:2 G4:2 F4:2 E4:4 D4:4 D5:3 C#5:1 C5:2 B4:2 Bb4:2 A4:2 G#4:2 A4:2 E4:2 F4:2 G4:2 A4:2 Bb4:4 A4:4 G4:2 F4:2 E4:2 C#4:2 D4:8"
+  },
+  {
+    "slot": 29,
+    "title": "New World Symphony • Largo",
+    "credit": "Dvořák",
+    "bpm": 76,
+    "notes": "E4:6 G4:2 G4:8 E4:6 D4:2 C4:8 D4:6 E4:2 G4:2 E4:2 D4:4 E4:6 D4:2 C4:8 A4:6 C5:2 C5:8 B4:6 G4:2 A4:8 A4:6 C5:2 B4:2 G4:2 A4:4 G4:6 E4:2 D4:8 E4:6 G4:2 G4:8 E4:6 D4:2 C4:8 D4:6 E4:2 G4:2 E4:2 D4:4 E4:6 D4:2 C4:8"
+  },
+  {
+    "slot": 32,
+    "title": "Korobeiniki",
+    "credit": "Russian folk song",
+    "bpm": 151,
+    "notes": "E5:4 B4:2 C5:2 D5:4 C5:2 B4:2 A4:4 A4:2 C5:2 E5:4 D5:2 C5:2 B4:6 C5:2 D5:4 E5:4 C5:4 A4:4 A4:4 R:4 R:2 D5:4 F5:2 A5:4 G5:2 F5:2 E5:6 C5:2 E5:4 D5:2 C5:2 B4:4 B4:2 C5:2 D5:4 E5:4 C5:4 A4:4 A4:8 E5:8 C5:8 D5:8 B4:8 C5:8 A4:8 G#4:8 B4:8 E5:8 C5:8 D5:8 B4:8 C5:4 E5:4 A5:8 G#5:8 E5:8 E5:4 B4:2 C5:2 D5:4 C5:2 B4:2 A4:4 A4:2 C5:2 E5:4 D5:2 C5:2 B4:6 C5:2 D5:4 E5:4 C5:4 A4:4 A4:4 R:4 R:2 D5:4 F5:2 A5:4 G5:2 F5:2 E5:6 C5:2 E5:4 D5:2 C5:2 B4:4 B4:2 C5:2 D5:4 E5:4 C5:4 A4:4 A4:8"
+  },
+  {
+    "slot": 33,
+    "title": "Greensleeves",
+    "credit": "Traditional English",
+    "bpm": 120,
+    "notes": "A4:4 C5:8 D5:4 E5:6 F5:2 E5:4 D5:8 B4:4 G4:6 A4:2 B4:4 C5:8 A4:4 A4:6 G#4:2 A4:4 B4:8 G#4:4 E4:8 A4:4 C5:8 D5:4 E5:6 F5:2 E5:4 D5:8 B4:4 G4:6 A4:2 B4:4 C5:6 B4:2 A4:4 G#4:6 F#4:2 G#4:4 A4:12 A4:12 G5:12 G5:6 F5:2 E5:4 D5:8 B4:4 G4:6 A4:2 B4:4 C5:8 A4:4 A4:6 G#4:2 A4:4 B4:8 G#4:4 E4:12 G5:12 G5:6 F5:2 E5:4 D5:8 B4:4 G4:6 A4:2 B4:4 C5:6 B4:2 A4:4 G#4:6 F#4:2 G#4:4 A4:12 A4:8"
+  },
+  {
+    "slot": 34,
+    "title": "Auld Lang Syne",
+    "credit": "Traditional Scottish",
+    "bpm": 96,
+    "notes": "G4:4 C5:6 C5:2 C5:4 E5:4 D5:6 C5:2 D5:4 E5:4 C5:6 C5:2 E5:4 G5:4 A5:12 A5:4 G5:6 E5:2 E5:4 C5:4 D5:6 C5:2 D5:4 E5:4 C5:6 A4:2 A4:4 G4:4 C5:12 A5:4 G5:6 E5:2 E5:4 C5:4 D5:6 C5:2 D5:4 A5:4 G5:6 E5:2 E5:4 G5:4 A5:12 A5:4 G5:6 E5:2 E5:4 C5:4 D5:6 C5:2 D5:4 E5:4 C5:6 A4:2 A4:4 G4:4 C5:12"
+  },
+  {
+    "slot": 35,
+    "title": "Drunken Sailor",
+    "credit": "Traditional sea shanty",
+    "bpm": 132,
+    "notes": "A4:2 A4:1 A4:1 A4:2 A4:1 A4:1 A4:2 D4:2 F4:2 A4:2 G4:2 G4:1 G4:1 G4:2 G4:1 G4:1 G4:2 C4:2 E4:2 G4:2 A4:2 A4:1 A4:1 A4:2 A4:1 A4:1 A4:2 B4:2 C5:2 D5:2 C5:2 A4:2 G4:2 E4:2 D4:6 R:2 A4:4 A4:4 A4:2 D4:2 F4:2 A4:2 G4:4 G4:4 G4:2 C4:2 E4:2 G4:2 A4:4 A4:4 A4:2 B4:2 C5:2 D5:2 C5:2 A4:2 G4:2 E4:2 D4:6 R:2 A4:2 A4:1 A4:1 A4:2 A4:1 A4:1 A4:2 D4:2 F4:2 A4:2 G4:2 G4:1 G4:1 G4:2 G4:1 G4:1 G4:2 C4:2 E4:2 G4:2 A4:2 A4:1 A4:1 A4:2 A4:1 A4:1 A4:2 B4:2 C5:2 D5:2 C5:2 A4:2 G4:2 E4:2 D4:8"
+  },
+  {
+    "slot": 36,
+    "title": "Oh! Susanna",
+    "credit": "Stephen Foster",
+    "bpm": 112,
+    "notes": "C4:2 D4:2 E4:4 G4:4 G4:6 A4:2 G4:4 E4:4 C4:6 D4:2 E4:4 E4:4 D4:4 C4:4 D4:12 C4:2 D4:2 E4:4 G4:4 G4:6 A4:2 G4:4 E4:4 C4:6 D4:2 E4:4 E4:4 D4:4 D4:4 C4:12 R:4 F4:8 F4:8 A4:4 A4:4 A4:8 G4:4 G4:4 E4:4 C4:4 D4:12 C4:2 D4:2 E4:4 G4:4 G4:6 A4:2 G4:4 E4:4 C4:6 D4:2 E4:4 E4:4 D4:4 D4:4 C4:12"
+  },
+  {
+    "slot": 37,
+    "title": "When the Saints Go Marching In",
+    "credit": "Traditional spiritual",
+    "bpm": 125,
+    "notes": "C4:4 E4:4 F4:4 G4:12 R:4 R:4 C4:4 E4:4 F4:4 G4:12 R:4 R:4 C4:4 E4:4 F4:4 G4:8 E4:8 C4:8 E4:8 D4:12 R:4 R:4 E4:4 E4:4 D4:4 C4:12 C4:4 E4:8 G4:4 G4:4 G4:4 F4:8 R:4 R:4 F4:4 E4:4 F4:4 G4:8 E4:8 C4:8 D4:8 C4:12"
+  },
+  {
+    "slot": 38,
+    "title": "Sakura Sakura",
+    "credit": "Traditional Japanese",
+    "bpm": 92,
+    "notes": "A4:4 A4:4 B4:8 A4:4 A4:4 B4:8 A4:4 B4:4 C5:4 B4:4 A4:4 B4:2 A4:2 F4:8 E4:4 C4:4 E4:4 F4:4 E4:4 E4:2 C4:2 B3:8 A4:4 B4:4 C5:4 B4:4 A4:4 B4:2 A4:2 F4:8 E4:4 C4:4 E4:4 F4:4 E4:4 E4:2 C4:2 B3:8 A4:4 A4:4 B4:8 A4:4 A4:4 B4:8 E4:4 F4:4 B4:2 A4:2 F4:4 E4:12"
+  },
+  {
+    "slot": 39,
+    "title": "Yankee Doodle",
+    "credit": "Traditional American",
+    "bpm": 118,
+    "notes": "C4:2 C4:2 D4:2 E4:2 C4:2 E4:2 D4:2 G3:2 C4:2 C4:2 D4:2 E4:2 C4:4 B3:2 G3:2 C4:2 C4:2 D4:2 E4:2 F4:2 E4:2 D4:2 C4:2 B3:2 G3:2 A3:2 B3:2 C4:4 C4:4 A3:3 B3:1 A3:2 G3:2 A3:2 B3:2 C4:4 G3:3 A3:1 G3:2 F3:2 E3:2 G3:2 A3:4 A3:3 B3:1 A3:2 G3:2 A3:2 B3:2 C4:2 A3:2 G3:2 C4:2 B3:2 D4:2 C4:4 C4:4 C4:2 C4:2 D4:2 E4:2 C4:2 E4:2 D4:2 G3:2 C4:2 C4:2 D4:2 E4:2 C4:4 B3:2 G3:2 C4:2 C4:2 D4:2 E4:2 F4:2 E4:2 D4:2 C4:2 B3:2 G3:2 A3:2 B3:2 C4:4 C4:4"
+  },
+  {
+    "slot": 40,
+    "title": "Camptown Races",
+    "credit": "Stephen Foster",
+    "bpm": 122,
+    "notes": "G4:2 G4:2 E4:2 G4:2 A4:2 G4:2 E4:4 E4:2 D4:6 E4:2 D4:6 G4:2 G4:2 E4:2 G4:2 A4:2 G4:2 E4:4 D4:2 E4:2 D4:4 C4:8 G4:2 G4:2 E4:2 G4:2 A4:2 G4:2 E4:4 E4:2 D4:6 E4:2 D4:6 G4:2 G4:2 E4:2 G4:2 A4:2 G4:2 E4:4 D4:2 E4:2 D4:4 C4:8 C4:4 C4:2 E4:2 G4:4 G4:4 A4:4 A4:2 C5:2 A4:4 G4:4 G4:2 G4:2 E4:2 G4:2 A4:2 G4:2 E4:4 D4:2 E4:2 D4:4 C4:8"
+  },
+  {
+    "slot": 41,
+    "title": "Amazing Grace",
+    "credit": "New Britain, traditional American",
+    "bpm": 84,
+    "notes": "G3:4 C4:8 E4:2 C4:2 E4:8 D4:4 C4:8 A3:4 G3:8 G3:4 C4:8 E4:2 C4:2 E4:8 D4:4 G4:12 G4:8 E4:4 G4:8 E4:2 G4:2 E4:8 C4:4 G3:8 A3:4 C4:8 A3:4 G3:8 G3:4 C4:8 E4:2 C4:2 E4:8 D4:4 C4:8"
+  },
+  {
+    "slot": 42,
+    "title": "La Cucaracha",
+    "credit": "Traditional Mexican",
+    "bpm": 130,
+    "notes": "G3:2 G3:2 G3:2 C4:4 E4:2 G3:2 G3:2 G3:2 C4:4 E4:2 E4:4 D4:2 D4:4 C4:2 C4:4 B3:2 B3:4 G3:2 G3:2 G3:2 G3:2 B3:4 D4:2 G3:2 G3:2 G3:2 B3:4 D4:2 G4:4 A4:2 G4:4 F4:2 E4:4 D4:2 C4:4 R:2 G3:2 G3:2 G3:2 C4:4 E4:2 G3:2 G3:2 G3:2 C4:4 E4:2 E4:4 D4:2 D4:4 C4:2 C4:4 B3:2 B3:4 G3:2 G3:2 G3:2 G3:2 B3:4 D4:2 G3:2 G3:2 G3:2 B3:4 D4:2 G4:4 A4:2 G4:4 F4:2 E4:4 D4:2 C4:6"
+  },
+  {
+    "slot": 43,
+    "title": "Scarborough Fair",
+    "credit": "Traditional English",
+    "bpm": 92,
+    "notes": "D4:8 D4:4 A4:8 A4:4 E4:6 F4:2 E4:4 D4:12 A4:8 C5:4 D5:8 C5:4 A4:4 B4:4 G4:4 A4:12 D5:8 D5:4 C5:8 A4:4 A4:4 G4:4 F4:4 E4:8 C4:4 D4:8 A4:4 G4:8 F4:4 E4:4 D4:4 C4:4 D4:12"
+  },
+  {
+    "slot": 44,
+    "title": "She'll Be Coming Round the Mountain",
+    "credit": "Traditional American",
+    "bpm": 126,
+    "notes": "G3:2 A3:2 C4:2 C4:2 C4:2 C4:2 C4:2 A3:2 G3:2 E3:2 G3:4 C4:4 R:4 G3:2 A3:2 C4:2 C4:2 C4:2 C4:2 C4:2 A3:2 G3:2 E3:2 G3:4 D4:4 R:4 E4:2 F4:2 G4:2 G4:2 G4:2 G4:2 G4:2 E4:2 C4:2 E4:2 F4:2 F4:2 F4:2 F4:2 F4:2 D4:2 B3:2 G3:2 C4:2 C4:2 C4:2 C4:2 C4:2 A3:2 G3:2 E3:2 G3:4 C4:8"
+  },
+  {
+    "slot": 45,
+    "title": "Aura Lea",
+    "credit": "George R. Poulton",
+    "bpm": 112,
+    "notes": "G3:4 C4:4 B3:4 C4:4 D4:4 A3:4 D4:8 C4:4 B3:4 A3:4 B3:4 C4:4 G3:12 G3:4 C4:4 B3:4 C4:4 D4:4 A3:4 D4:8 C4:4 B3:4 A3:4 B3:4 C4:12 R:4 E4:4 E4:4 E4:4 E4:4 E4:4 E4:4 E4:8 E4:4 D4:4 C4:4 D4:4 E4:12 R:4 E4:4 E4:4 F4:4 E4:4 D4:4 A3:4 D4:8 C4:4 B3:4 A3:4 B3:4 C4:12"
+  },
+  {
+    "slot": 48,
+    "title": "Twinkle, Twinkle, Little Star",
+    "credit": "Traditional French",
+    "bpm": 116,
+    "notes": "C4:4 C4:4 G4:4 G4:4 A4:4 A4:4 G4:8 F4:4 F4:4 E4:4 E4:4 D4:4 D4:4 C4:8 G4:4 G4:4 F4:4 F4:4 E4:4 E4:4 D4:8 G4:4 G4:4 F4:4 F4:4 E4:4 E4:4 D4:8 C4:4 C4:4 G4:4 G4:4 A4:4 A4:4 G4:8 F4:4 F4:4 E4:4 E4:4 D4:4 D4:4 C4:8"
+  },
+  {
+    "slot": 49,
+    "title": "Mary Had a Little Lamb",
+    "credit": "Traditional American",
+    "bpm": 118,
+    "notes": "E4:4 D4:4 C4:4 D4:4 E4:4 E4:4 E4:8 D4:4 D4:4 D4:8 E4:4 G4:4 G4:8 E4:4 D4:4 C4:4 D4:4 E4:4 E4:4 E4:4 E4:4 D4:4 D4:4 E4:4 D4:4 C4:16"
+  },
+  {
+    "slot": 50,
+    "title": "Frère Jacques",
+    "credit": "Traditional French",
+    "bpm": 112,
+    "notes": "C4:4 D4:4 E4:4 C4:4 C4:4 D4:4 E4:4 C4:4 E4:4 F4:4 G4:8 E4:4 F4:4 G4:8 G4:2 A4:2 G4:2 F4:2 E4:4 C4:4 G4:2 A4:2 G4:2 F4:2 E4:4 C4:4 C4:4 G3:4 C4:8 C4:4 G3:4 C4:8"
+  },
+  {
+    "slot": 51,
+    "title": "London Bridge Is Falling Down",
+    "credit": "Traditional English",
+    "bpm": 118,
+    "notes": "G4:6 A4:2 G4:4 F4:4 E4:4 F4:4 G4:8 D4:4 E4:4 F4:8 E4:4 F4:4 G4:8 G4:6 A4:2 G4:4 F4:4 E4:4 F4:4 G4:8 D4:8 G4:8 E4:4 C4:12"
+  },
+  {
+    "slot": 52,
+    "title": "Row, Row, Row Your Boat",
+    "credit": "Traditional American",
+    "bpm": 120,
+    "notes": "C4:6 C4:6 C4:4 D4:2 E4:6 E4:4 D4:2 E4:4 F4:2 G4:12 C5:2 C5:2 C5:2 G4:2 G4:2 G4:2 E4:2 E4:2 E4:2 C4:2 C4:2 C4:2 G4:4 F4:2 E4:4 D4:2 C4:12"
+  },
+  {
+    "slot": 53,
+    "title": "Old MacDonald Had a Farm",
+    "credit": "Traditional",
+    "bpm": 124,
+    "notes": "C4:4 C4:4 C4:4 G3:4 A3:4 A3:4 G3:8 E4:4 E4:4 D4:4 D4:4 C4:12 G3:2 G3:2 C4:4 C4:4 C4:4 G3:4 A3:4 A3:4 G3:8 E4:4 E4:4 D4:4 D4:4 C4:12 G3:2 G3:2 C4:4 C4:4 C4:4 G3:2 G3:2 C4:4 C4:4 C4:8 C4:2 C4:2 C4:4 C4:2 C4:2 C4:4 C4:2 C4:2 C4:2 C4:2 C4:4 C4:4 C4:4 C4:4 C4:4 G3:4 A3:4 A3:4 G3:8 E4:4 E4:4 D4:4 D4:4 C4:16"
+  },
+  {
+    "slot": 54,
+    "title": "Happy Birthday",
+    "credit": "Patty and Mildred Hill",
+    "bpm": 104,
+    "notes": "C4:3 C4:1 D4:4 C4:4 F4:4 E4:8 C4:3 C4:1 D4:4 C4:4 G4:4 F4:8 C4:3 C4:1 C5:4 A4:4 F4:4 E4:4 D4:4 Bb4:3 Bb4:1 A4:4 F4:4 G4:4 F4:8"
+  },
+  {
+    "slot": 55,
+    "title": "Jingle Bells",
+    "credit": "James Lord Pierpont",
+    "bpm": 156,
+    "notes": "E4:4 E4:4 E4:8 E4:4 E4:4 E4:8 E4:4 G4:4 C4:6 D4:2 E4:16 F4:4 F4:4 F4:6 F4:2 F4:4 E4:4 E4:2 E4:2 E4:4 E4:4 D4:4 D4:4 E4:4 D4:8 G4:8 E4:4 E4:4 E4:8 E4:4 E4:4 E4:8 E4:4 G4:4 C4:6 D4:2 E4:16 F4:4 F4:4 F4:6 F4:2 F4:4 E4:4 E4:2 E4:2 E4:4 G4:4 G4:4 F4:4 D4:4 C4:16"
+  },
+  {
+    "slot": 56,
+    "title": "Deck the Halls",
+    "credit": "Traditional Welsh",
+    "bpm": 156,
+    "notes": "G4:6 F4:2 E4:4 D4:4 C4:4 D4:4 E4:4 C4:4 D4:2 E4:2 F4:2 D4:2 E4:6 D4:2 C4:4 B3:4 C4:8 G4:6 F4:2 E4:4 D4:4 C4:4 D4:4 E4:4 C4:4 D4:2 E4:2 F4:2 D4:2 E4:6 D4:2 C4:4 B3:4 C4:8 D4:6 E4:2 F4:4 D4:4 E4:6 F4:2 G4:4 D4:4 E4:2 F4:2 G4:4 A4:2 B4:2 C5:4 B4:4 A4:4 G4:8 G4:6 F4:2 E4:4 D4:4 C4:4 D4:4 E4:4 C4:4 A4:2 A4:2 A4:2 A4:2 G4:6 F4:2 E4:4 D4:4 C4:8"
+  },
+  {
+    "slot": 57,
+    "title": "Silent Night",
+    "credit": "Franz Xaver Gruber",
+    "bpm": 100,
+    "notes": "G4:6 A4:2 G4:4 E4:12 G4:6 A4:2 G4:4 E4:12 D5:8 D5:4 B4:12 C5:8 C5:4 G4:12 A4:8 A4:4 C5:6 B4:2 A4:4 G4:6 A4:2 G4:4 E4:12 A4:8 A4:4 C5:6 B4:2 A4:4 G4:6 A4:2 G4:4 E4:12 D5:8 D5:4 F5:6 D5:2 B4:4 C5:12 E5:12 C5:4 G4:4 E4:4 G4:6 F4:2 D4:4 C4:24"
+  },
+  {
+    "slot": 58,
+    "title": "We Wish You a Merry Christmas",
+    "credit": "Traditional English",
+    "bpm": 136,
+    "notes": "G3:4 C4:4 C4:2 D4:2 C4:2 B3:2 A3:4 A3:4 A3:4 D4:4 D4:2 E4:2 D4:2 C4:2 B3:4 G3:4 G3:4 E4:4 E4:2 F4:2 E4:2 D4:2 C4:4 A3:4 G3:2 G3:2 A3:4 D4:4 B3:4 C4:8 G3:4 C4:4 C4:4 C4:4 B3:8 B3:4 C4:4 B3:4 A3:4 G3:8 G3:4 D4:4 E4:4 D4:2 D4:2 C4:4 C4:4 G3:2 G3:2 A3:4 D4:4 B3:4 C4:8"
+  },
+  {
+    "slot": 59,
+    "title": "O Christmas Tree",
+    "credit": "Traditional German",
+    "bpm": 114,
+    "notes": "G3:4 C4:6 C4:2 C4:4 D4:4 E4:6 E4:2 E4:8 E4:2 D4:2 E4:4 F4:4 B3:4 D4:4 C4:12 G3:4 C4:6 C4:2 C4:4 D4:4 E4:6 E4:2 E4:8 E4:2 D4:2 E4:4 F4:4 B3:4 D4:4 C4:12 G4:4 G4:4 E4:6 A4:2 G4:4 G4:4 F4:8 F4:4 F4:4 D4:6 G4:2 F4:4 F4:4 E4:8 G3:4 C4:6 C4:2 C4:4 D4:4 E4:6 E4:2 E4:8 E4:2 D4:2 E4:4 F4:4 B3:4 D4:4 C4:12"
+  },
+  {
+    "slot": 60,
+    "title": "Good King Wenceslas",
+    "credit": "Traditional · Tempus adest floridum",
+    "bpm": 144,
+    "notes": "G4:4 G4:4 G4:4 A4:4 G4:4 G4:4 D4:8 E4:4 D4:4 E4:4 F#4:4 G4:4 G4:4 G4:8 G4:4 G4:4 G4:4 A4:4 G4:4 G4:4 D4:8 E4:4 D4:4 E4:4 F#4:4 G4:4 G4:4 G4:8 D5:4 C5:4 B4:4 A4:4 B4:4 A4:4 G4:8 E4:4 D4:4 E4:4 F#4:4 G4:4 G4:4 G4:8 D5:4 C5:4 B4:4 A4:4 B4:4 A4:4 G4:8 E4:4 D4:4 E4:4 F#4:4 G4:8 C4:8 G4:16"
+  },
+  {
+    "slot": 61,
+    "title": "Joy to the World",
+    "credit": "Antioch · Lowell Mason",
+    "bpm": 144,
+    "notes": "C5:8 B4:6 A4:2 G4:12 F4:4 E4:8 D4:8 C4:12 G4:4 A4:12 A4:4 B4:12 B4:4 C5:12 C5:4 C5:4 B4:4 A4:4 G4:6 F4:2 E4:4 C5:4 C5:4 B4:4 A4:4 G4:6 F4:2 E4:4 E4:4 E4:4 E4:4 E4:2 F4:2 G4:12 F4:2 E4:2 D4:4 D4:4 D4:4 D4:2 E4:2 F4:12 E4:2 D4:2 C4:4 C5:8 A4:4 G4:6 F4:2 E4:4 F4:4 E4:8 D4:8 C4:16"
+  }
+]
