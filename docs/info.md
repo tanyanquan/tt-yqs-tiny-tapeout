@@ -13,7 +13,9 @@ With power off, select a row for the Pmods you have. Audio means the Tiny Tapeou
 | LCD + Audio | `0xAA` | LCD | Audio |
 | LCD + Audio + QSPI | `0xAA` | LCD | Audio → QSPI |
 
-**Never attach QSPI directly to BIDIR in `0xAA` mode.** The [Audio Pmod](https://github.com/MichaelBell/tt-audio-pmod) uses BIDIR 7 for audio and pulls its downstream bit 7 high to deselect PSRAM B.
+**Never attach an unmodified QSPI Pmod directly to BIDIR in `0xAA` mode.** The [Audio Pmod](https://github.com/MichaelBell/tt-audio-pmod) uses BIDIR 7 for audio and pulls its downstream bit 7 high to deselect PSRAM B.
+
+On a dedicated QSPI Pmod, the [board designer](https://github.com/mole99/qspi-pmod#pinout) provides an optional CS2 trace cut to disable PSRAM B. This isolates it from BIDIR 7 and leaves flash and PSRAM A available. See the [revision and continuity checks](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/blob/main/fpga/AQUARIUM.md#optional-cs2-disconnect) before modifying hardware. The standard connections above need no modification.
 
 Run the project at **16 MHz**. Hold only the listed switches high while `rst_n` is low and through release. S1 corresponds to `ui_in[0]`. All other reset patterns select the seven-segment digit.
 

@@ -21,7 +21,9 @@ Power off before wiring. Check the connector orientation, 3.3 V and ground pins,
 | LCD + Audio | `0xAA` | LCD | Audio |
 | LCD + Audio + QSPI | `0xAA` | LCD | Audio → QSPI |
 
-**Never plug QSPI directly into BIDIR in `0xAA` mode.** Audio occupies BIDIR 7. The [Audio Pmod](https://github.com/MichaelBell/tt-audio-pmod) pulls downstream bit 7 high to keep PSRAM B deselected.
+**Never plug an unmodified QSPI Pmod directly into BIDIR in `0xAA` mode.** Audio occupies BIDIR 7. The [Audio Pmod](https://github.com/MichaelBell/tt-audio-pmod) pulls downstream bit 7 high to keep PSRAM B deselected.
+
+**Optional hardware modification for a dedicated QSPI Pmod.** Resetting with slot 42, double speed and S1 off selects `0xAA`. If you want to prevent accidental selection of PSRAM B even when the Pmod is plugged directly into BIDIR, see the [CS2 disconnect option](fpga/AQUARIUM.md#optional-cs2-disconnect). Steve uses only flash. The standard wiring above needs no cuts.
 
 ### Select the wiring at reset
 

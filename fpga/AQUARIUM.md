@@ -44,9 +44,19 @@ Hold just the listed switches on through [reset release](../docs/info.md#aquariu
 | Stacked audio `0xAA` | S2, S4, S6, S8 | LCD | TT Audio, optional QSPI downstream |
 | Audio on OUTPUT `0xA8` | S4, S6, S8 | TT Audio, LCD downstream | Optional direct QSPI |
 
-**Never plug QSPI directly into BIDIR in `0xAA` mode.** Audio on bit 7 would toggle the chip select for PSRAM B. The [TT Audio Pmod](https://github.com/MichaelBell/tt-audio-pmod) passes bits 0–6 through and pulls the downstream bit 7 high with a 1 kΩ resistor. In `0xAC` and `0xA8`, both PSRAM selects stay high on BIDIR.
+**Never plug an unmodified QSPI Pmod directly into BIDIR in `0xAA` mode.** Audio on bit 7 would toggle the chip select for PSRAM B. The [TT Audio Pmod](https://github.com/MichaelBell/tt-audio-pmod) passes bits 0–6 through and pulls the downstream bit 7 high with a 1 kΩ resistor. In `0xAC` and `0xA8`, both PSRAM selects stay high on BIDIR.
 
 In `0xA8`, the same pull-up holds the LCD reset contact high on the published MuseLab board. The display still receives a software reset. If startup is unreliable, power off and use `0xAA` with the LCD directly on OUTPUT. Alternatively, isolate the panel's reset contact from the pass-through and route output 6 to it with a jumper.
+
+### Optional CS2 disconnect
+
+Steve only reads flash. If you dedicate a QSPI Pmod to Steve, you can isolate PSRAM B so an accidental `0xAA` reset cannot select it. That pattern is also slot 42 at double speed with S1 off. With an unmodified module directly on BIDIR, a low audio level can select RAM B during flash reads and both chips may drive MISO.
+
+1. Disconnect power and remove the QSPI Pmod. Match the board revision and underside links to the [designer's instructions](https://github.com/mole99/qspi-pmod#pinout). If you cannot positively identify CS2, keep the module intact and use the standard wiring.
+2. Cut only the designated **CS2** link for **PSRAM B** (`uio[7]`, physical Pmod pin 10). Leave CS0 (flash) and CS1 (PSRAM A) intact. The board's pull-up holds the memory side of CS2 inactive.
+3. With the module still unpowered, check that the two sides of the cut no longer have direct continuity. Check adjacent traces for damage before reconnecting. Label the module so other users know RAM B is unavailable.
+
+The modification affects this module in every project until the link is repaired. It does not add a speaker, change the reset patterns or detect miswiring. For an LCD and direct flash without audio, use `0xAC` on an intact board. We have not bench-tested the cut.
 
 ## Startup and test evidence
 
