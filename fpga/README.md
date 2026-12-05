@@ -1,6 +1,6 @@
 # Play Steve on an Arty A7
 
-**Experimental [aquarium build](AQUARIUM.md)** for the A7-100T uses the onboard flash and a MuseLab 0.96-inch ST7735S display on JD. Follow its separate wiring instructions before connecting the display.
+The [aquarium build](AQUARIUM.md) runs on the A7-100T with a MuseLab 0.96-inch ST7735S plugged directly into JD. It always displays Steve. Select the tune with the JB switches after reset. The Tiny Tapeout mode patterns apply to the ASIC wrapper.
 
 The FPGA runs the [same player and score ROM as the ASIC](../src/). Slot 0 always plays the eight-bar melody without reading flash. Choose a build based on where you want to store additional songs.
 
@@ -8,6 +8,7 @@ The FPGA runs the [same player and score ROM as the ASIC](../src/). Slot 0 alway
 | --- | --- | --- | --- |
 | JD | A7-35T or A7-100T | Tiny Tapeout QSPI Pmod on JD | 1–63 with external switches, 1–15 with board controls |
 | Onboard | A7-100T | 16 MiB configuration flash | 16–63 with external switches |
+| Aquarium | A7-100T | Onboard flash, LCD on JD | 16–63 with MuseLab switches |
 
 ## Connect the Pmods
 
@@ -18,7 +19,8 @@ Disconnect power before fitting modules. Align 3V3 and GND on each header and st
 | JA | MuseLab PMOD-AUDIO v1.2 | Physical **JA7** (`ja[4]`, package D13) drives the speaker. |
 | JB | MuseLab PMOD-SWITCH v1.0 | S1–S4 use JB7–JB10. S5–S8 use JB1–JB4. ON reads high. |
 | JC | Optional MuseLab PMOD-LED v1.1 | D0–D3 use JC7–JC10. D4–D7 use JC1–JC4. The LEDs are active low. |
-| JD | Optional Tiny Tapeout QSPI Pmod | JD1–JD4 carry CS#, MOSI, MISO and SCLK. JD7–JD8 hold IO2 and IO3 high. JD9–JD10 deselect both PSRAMs. Leave JD empty for the onboard build. |
+| JD | Optional Tiny Tapeout QSPI Pmod | JD1–JD4 carry CS#, MOSI, MISO and SCLK. JD7–JD8 hold IO2 and IO3 high. JD9–JD10 deselect both PSRAMs. Leave JD empty for the standard onboard build. |
+| JD | MuseLab ST7735S, aquarium build only | Use both rows. JD1–JD4 drive CS#, MOSI, D/C and SCK. JD9 and JD10 both drive RESET#. |
 
 The `muselab` build needs the switch module on JB to start playback. For a bare Arty with an audio output, use the board-control build below. [MuseLab schematics](https://github.com/wuxx/icesugar/tree/master/schematic) · [QSPI Pmod pinout](https://github.com/mole99/qspi-pmod#pinout) · [Digilent 35T constraints](https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-35-Master.xdc) · [100T constraints](https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-100-Master.xdc)
 
@@ -31,6 +33,7 @@ The `muselab` build needs the switch module on JB to start playback. For a bare 
 
 | Profile | Build command | Generated bitstream |
 | --- | --- | --- |
+| 100T aquarium, MuseLab | `vivado -mode batch -source fpga/build.tcl -tclargs 100T muselab aquarium` | `build/arty-flash-100T-muselab-st7735/arty-100T.bit` |
 | 100T onboard, MuseLab | `vivado -mode batch -source fpga/build.tcl -tclargs 100T muselab onboard` | `build/arty-flash-100T-muselab-onboard/arty-100T.bit` |
 | 100T JD, MuseLab | `vivado -mode batch -source fpga/build.tcl -tclargs 100T muselab` | `build/arty-flash-100T-muselab/arty-100T.bit` |
 | 35T JD, MuseLab | `vivado -mode batch -source fpga/build.tcl -tclargs 35T muselab` | `build/arty-flash-35T-muselab/arty-35T.bit` |
@@ -113,5 +116,7 @@ vvp build/test_arty_onboard
 ```
 
 The JD tests cover all three control profiles, Steve with JD empty, and a flash read that switches from E4 to a short PWM pulse. The onboard test checks CCLK handoff through STARTUPE2, a blocked slot-15 cue and a read from slot 16. These tests model the MMCM and flash. The 100 MHz oscillator feeds an 80 MHz fabric clock, with an enable every five cycles for a 16 MHz player rate. Melody timers advance every 16 enables. PWM timers advance on every enable.
+
+The [direct-JD LCD checks](AQUARIUM.md#startup-and-test-evidence) confirmed swimming and singing on the A7-100T. A temporary build with JD10 held high after configuration also started and recovered after BTN1. The actual Tiny Tapeout Audio Pmod stacks still need a bench test.
 
 The full-range 100T MuseLab onboard build met fabric timing in Vivado 2025.2. A physical Arty test used JTAG and the onboard flash, with the entire flash read back and compared. The 35T board and physical JD QSPI Pmod still need hardware verification. Review `timing.rpt`, `utilization.rpt` and `drc.rpt` in each build directory. Both Arty XDC profiles exclude incoming MISO from static timing analysis. Two 80 MHz synchronizer stages use 25 ns of the 125 ns from falling SCK to the sampling edge. Neither the fabric timing report nor the readback proves error-free streaming through the player. The ASIC samples MISO directly.

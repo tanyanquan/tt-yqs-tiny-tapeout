@@ -11,6 +11,8 @@ python3 -m unittest discover -s score -p test_diagnostics.py
 
 **Back up the external Pmod before programming.** Writing this 16 MiB image at byte 0 replaces the entire library, including any recordings. Never write it to the Arty onboard flash, where it would overwrite the boot image. Follow the [external flash instructions](../README.md#program-the-external-qspi-pmod) and verify the programmed data.
 
+These Tiny Tapeout tests use seven-segment mode. With power off, disconnect the LCD, plug QSPI directly into BIDIR and connect the Audio Pmod to OUTPUT for listening. Hold all switches off through reset release before selecting a test. Never use `0xAA` with QSPI directly on BIDIR because audio would drive the RAM B chip select.
+
 Start at low volume. **For slots 5 and 6, power down, remove the Audio Pmod and use a high-impedance scope probe on OUTPUT 7 with a common ground.** Abrupt full-scale transitions can cause loud clicks. On the Arty MuseLab JD build, probe JA7 instead.
 
 ## Select a test

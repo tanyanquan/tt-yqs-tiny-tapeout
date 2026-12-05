@@ -13,7 +13,7 @@ make -C test -B SIM=icarus
 python -m cocotb_tools.check_results test/results.xml
 ```
 
-Expect eight cocotb tests through the Tiny Tapeout pins and twelve Python tests covering the encoders and diagnostic image. Allow several minutes for the two complete Steve playbacks, which alone simulate 384 million clock cycles. The [test workflow](../.github/workflows/test.yaml) also builds the demo scores. Its `test-results` artifact contains the WAV, FST trace and XML report. The separate `qspi-song-library` artifact contains the flash image.
+Expect 11 cocotb tests through the Tiny Tapeout pins and 12 Python tests covering the encoders and diagnostic image. Allow several minutes for the two complete Steve playbacks, which alone simulate 384 million clock cycles. The [test workflow](../.github/workflows/test.yaml) also builds the demo scores. Its `test-results` artifact contains the WAV, FST trace and XML report. The separate `qspi-song-library` artifact contains the flash image.
 
 ## Listen to Steve
 
@@ -23,8 +23,6 @@ The full run generates `test/output/eight-bars.wav`. After setup, the following 
 make -C test -B SIM=icarus COCOTB_TEST_FILTER=builtin_steve_without_flash
 python -m cocotb_tools.check_results test/results.xml
 ```
-
-The stacked aquarium test checks audio on `uio_out[7]` and models the Audio Pmod's downstream pull-up. Silent aquarium mode (`0xAC`) duplicates LCD reset on outputs 6 and 7 and keeps both RAM chip selects high for direct QSPI. The WAV test uses normal wiring.
 
 The WAV contains 16 seconds of the built-in square-wave melody, starting on E4. The test timestamps transitions on `uo_out[7]` from the first event and holds each level until the next edge. It writes 768,000 unsigned 8-bit mono samples at 48 kHz, with 128 for low and 192 for high. This captures the digital pin before the Audio Pmod's analog filter. The WAV sample rate is independent of the PWM carrier used for recorded clips.
 
@@ -64,6 +62,11 @@ The testbench drives one 16 MHz project clock. A simulated mode-0 SPI NOR accept
 | `display_at_16mhz` | All 128 segment masks at both speeds with score and legacy PWM transitions, including blank with sound and lit with zero width. |
 | `mixed_records_at_16mhz` | Notes, rests and PWM share one transaction. Repeated 0% and 100% frames, one-clock pulses and the 160/161 width boundary exercise the decoder. A zero-width PWM frame continues playback. |
 | `erased_invalid_and_reset` | Empty, erased and malformed records stop playback. Reset silences the chip mid-address and mid-note. Start held through reset needs a new edge. Deselecting the project releases the bidirectional drivers. |
+| `aquarium_with_external_note` | `0xA8` keeps audio on OUTPUT 7 while reading slot 42. Reset with switches off restores the digit and the opening E of slot 0. |
+| `aquarium_stacked_audio` | `0xAA` routes audio to BIDIR 7. The model pulls the downstream RAM B select high. Slot 42 plays at normal speed with S2 cleared after reset. |
+| `aquarium_silent_direct_flash` | `0xAC` reads slot 43 directly with both RAM selects high. Changing switches to `0xAA` during playback leaves both LCD reset outputs silent. Reset with `0xAE` selects the digit. |
+
+Run the three wiring tests with `make -C test -B SIM=icarus COCOTB_TEST_FILTER=aquarium`. They check pins during the LCD startup delay. The [separate display simulation](../fpga/AQUARIUM.md) checks the SPI commands and rendered pixels.
 
 These simulated pin delays do not establish the board's timing margin. The [Arty tests](../fpga/README.md#run-the-pin-tests) cover the separate FPGA wrapper and its MISO synchronizer.
 

@@ -1,39 +1,68 @@
 # Steve on the MuseLab 0.96-inch ST7735S
 
-This branch uses 160×80 RGB565 pixels, a 40×20 grid of 4×4 blocks and two rising bubbles. The three water colors, kelp and two sand bands are generated in logic. This branch omits the silicon artwork macro. It keeps the same audio player, on-chip score, external songs and seven-segment option. The display stores the image. The circuit computes just the color bit due on MOSI. At 4 MHz a frame takes (160 × 80 × 16 + 8) / 4,000,000 = 51.202 ms. Steve glides one pixel per refresh with a one-frame pause at each turn. He faces right for frames 0–63 and left for frames 64–127. Only Steve turns, so the kelp and sand stay put. A 128-frame round trip takes 6.55 seconds. He bobs by up to three pixels over 1.64 seconds and flicks his tail every four frames. Steve samples the seven display bits once per frame to open his mouth.
+The 160×80 LCD stores the picture. The circuit generates one RGB565 bit at a time on a 40×20 grid of 4×4 blocks, including the water, sand, kelp and bubbles. At 4 MHz SPI a frame takes (160 × 80 × 16 + 8) / 4,000,000 = 51.202 ms. Steve glides one pixel per refresh, pauses for one frame at each end and turns to face his direction of travel. A 128-frame round trip takes 6.55 seconds. Each frame samples the seven display bits. Any lit segment opens his mouth.
 
 ## Wiring with the power disconnected
 
-Use short individual jumpers until the exact module revision and orientation have been checked. The two J2 connectors below belong to different boards with different numbering conventions. Identify the LCD reset contact with a continuity test to **LCD J1 pin 6**. The [LCD schematic](https://github.com/wuxx/icesugar/blob/master/schematic/pmod-lcd-0.96-v1.0.pdf) shows it opposite SCK, but the [reference constraints](https://github.com/wuxx/icesugar/blob/master/src/basic/verilog/pmod-lcd-0.96/top.pcf) say Pmod position 9, opposite D/C. Confirm pin orientation, supply voltage and physical clearance before plugging in the LCD. Direct fit remains unverified.
+Fit the LCD directly to both rows of JD on the Arty A7-100T. Remove any QSPI module from JD first. Check that 3V3 and ground line up and that the board clears its neighbors. On the Tiny Tapeout demo board, use the [Pmod configuration table](../README.md#choose-your-pmods).
 
-| Signal | TT output | TT Audio v1.0 J2 downstream | Arty JD | LCD J2 schematic label |
+**Identify RESET# by its position opposite SCK.** The [LCD schematic](https://github.com/wuxx/icesugar/blob/master/schematic/pmod-lcd-0.96-v1.0.pdf) labels this contact J2 pin 4. The [MuseLab reference](https://github.com/wuxx/icesugar/blob/master/src/basic/verilog/pmod-lcd-0.96/top.pcf) uses FPGA pin 23, which the [iCESugar schematic](https://github.com/wuxx/icesugar/blob/master/schematic/iCESugar-v1.5.pdf) maps to PMOD3-9. The same physical position is [Digilent JD10](https://github.com/Digilent/digilent-xdc/blob/master/Arty-A7-100-Master.xdc). The table uses the numbering printed in each manufacturer's schematic.
+
+| Signal or position | TT OUTPUT bit | TT Audio v1.0 downstream J2 | Arty JD | MuseLab LCD J2 |
 | --- | --- | --- | --- | --- |
 | CS# | 0 | 1 | JD1 (D4) | 12 |
 | MOSI | 1 | 2 | JD2 (D3) | 11 |
 | D/C | 2 | 3 | JD3 (F4) | 10 |
 | SCK | 3 | 4 | JD4 (F3) | 9 |
-| RESET# | 6 | 9 | JD9 (H2) | 4, verify on module |
+| Opposite D/C | 6 | 9 | JD9 (H2) | 3, unused on v1.0 |
+| RESET# opposite SCK | 7 in `0xAA` and `0xAC` | 10, pulled high | JD10 (G2) | 4 |
 | Ground | GND | 5 or 11 | JD5 or JD11 | 5 or 8 |
 | Supply | 3V3 | 6 or 12 | JD6 or JD12 | 6 or 7 |
 
-**Tiny Tapeout, original aquarium (`0xA8`)** — Hold only S4, S6 and S8 high through reset release. Plug the Audio Pmod into OUTPUT for audio on bit 7. J2 forwards outputs 0–6 and pulls position 10 high through R4 (1 kΩ). Leave J2 pin 10 disconnected. If the LCD expects reset there, a direct stack cannot pulse reset. Use the table above to route reset separately. No passive splitter is needed when the pass-through header is populated. Verify backlight current and supply capacity. The flash module stays on the bidirectional port.
+The Arty aquarium target duplicates RESET# on JD9 and JD10. The Tiny Tapeout direct-LCD modes do the same on outputs 6 and 7. On a different LCD revision, check both contacts before applying power. If using jumpers, connect only one reset output to the panel. Never wire the two outputs together.
 
-**Tiny Tapeout, stacked aquarium (`0xAA`)** — Hold only S2, S4, S6 and S8 high through reset release. Connect the LCD directly to OUTPUT using the TT output column above. RESET# is duplicated on outputs 6 and 7 (Pmod pins 9 and 10). If using jumpers, use just one of the two reset outputs. Plug the [TT Audio Pmod](https://github.com/MichaelBell/tt-audio-pmod) into BIDIR and optional QSPI into its downstream header. The chip holds `uio[6:4]` high and drives audio on `uio[7]`. The Audio Pmod pulls downstream bit 7 high to deselect PSRAM B. **Never plug QSPI directly into BIDIR in this mode.**
+## Arty A7-100T listening test
 
-**Tiny Tapeout, silent aquarium (`0xAC`)** — Hold only S3, S4, S6 and S8 high through reset release. Connect the LCD to OUTPUT as in `0xAA`. Leave BIDIR empty or plug QSPI directly into it. The chip keeps `uio[7:4]` high and duplicates RESET# on outputs 6 and 7. No Audio Pmod is needed. Steve's mouth still follows the music, and no audio reaches the pins.
-
-After [reset release](../docs/info.md#experimental-aquarium-mode), choose the slot and speed as usual. Use slot 0 without flash. Every other reset pattern, including zero, selects the seven-segment digit. Power off before restoring the Audio Pmod to OUTPUT and optional QSPI directly to BIDIR for that mode.
-
-**Arty A7-100T** — This JTAG-only target always enables the LCD. Keep the MuseLab switches on JB, optional speaker on JA and LEDs on JC. Remove any external QSPI Pmod from JD. Slots 16–63 read the onboard flash. BTN1 resets both controller and player. With all DIP switches off, raise S1 for the on-chip tune. For a previously installed 200 kHz recording in slot 24, lower S1, set S2, S6 and S7, then raise S1. No image or recording is written to flash by this build.
+This JTAG target always enables the aquarium. No Tiny Tapeout mode pattern is needed. Fit the MuseLab switches to JB, optional audio to JA and LEDs to JC. The player uses the built-in tune in slot 0 and the [onboard flash](README.md#arty-a7-100t-onboard-flash) in slots 16–63. Slots 1–15 are reserved.
 
 ```sh
 vivado -mode batch -source fpga/build.tcl -tclargs 100T muselab aquarium
 # build/arty-flash-100T-muselab-st7735/arty-100T.bit
 ```
 
-## Startup and hardware limitations
+1. Turn S1–S8 off. [Program the bitstream over JTAG](README.md#try-it-over-jtag). This leaves flash untouched.
+2. Steve should start swimming automatically. Tap BTN1 to reset the panel controller and player. Allow about a second for a fresh picture.
+3. Raise only S1. Steve sings once for 16 seconds. Lower S1 before cueing again. S2 doubles the melody tempo when set before the cue.
 
-The controller holds hardware reset low for 51.2 ms. Blank scans give 153.6 ms after release, software reset and sleep-out. It sets 16-bit color, MADCTL 0x78, inversion and display on, then columns 1–160 and rows 26–105. After another pause it issues RAMWR before each frame. Expect a first complete picture after 0.72 seconds. This is a minimal bring-up sequence. It omits the [reference](https://github.com/wuxx/icesugar/blob/master/src/basic/verilog/pmod-lcd-0.96/gen_init_hex.py) frame-rate, power and gamma tables. Verify panel startup, colors, offsets, rotation, contrast and backlight on hardware. The write-only interface cannot detect a missing panel.
+## Tiny Tapeout header options
+
+Hold just the listed switches on through [reset release](../docs/info.md#aquarium-mode). Then clear the switches, choose a slot and speed, and raise S1. Use slot 0 without flash. Every other reset pattern selects the seven-segment digit.
+
+| Mode | Switches | OUTPUT | BIDIR |
+| --- | --- | --- | --- |
+| Silent aquarium `0xAC` | S3, S4, S6, S8 | LCD | Optional direct QSPI |
+| Stacked audio `0xAA` | S2, S4, S6, S8 | LCD | TT Audio, optional QSPI downstream |
+| Audio on OUTPUT `0xA8` | S4, S6, S8 | TT Audio, LCD downstream | Optional direct QSPI |
+
+**Never plug QSPI directly into BIDIR in `0xAA` mode.** Audio on bit 7 would toggle the chip select for PSRAM B. The [TT Audio Pmod](https://github.com/MichaelBell/tt-audio-pmod) passes bits 0–6 through and pulls the downstream bit 7 high with a 1 kΩ resistor. In `0xAC` and `0xA8`, both PSRAM selects stay high on BIDIR.
+
+In `0xA8`, the same pull-up holds the LCD reset contact high on the published MuseLab board. The display still receives a software reset. If startup is unreliable, power off and use `0xAA` with the LCD directly on OUTPUT. Alternatively, isolate the panel's reset contact from the pass-through and route output 6 to it with a jumper.
+
+## Startup and test evidence
+
+The controller asserts hardware reset for 51.2 ms where routed. It allows 153.6 ms each after release, software reset and sleep-out. It selects 16-bit color, MADCTL 0x78, inversion and display on, then columns 1–160 and rows 26–105. It sends RAMWR before each frame. The first complete picture takes about 0.72 seconds. This sequence omits the [reference](https://github.com/wuxx/icesugar/blob/master/src/basic/verilog/pmod-lcd-0.96/gen_init_hex.py) frame-rate, power and gamma tables.
+
+| Check | Result |
+| --- | --- |
+| Arty A7-100T, LCD directly on JD, dual reset | Picture, swimming, turns and singing worked with the shared aquarium RTL. |
+| Temporary JD10-high build after a power cycle | Steve appeared after JTAG loading and restarted after BTN1. JD9 still pulsed. The FPGA drove JD10 high only after configuration. |
+| Arty A7-100T, temporary mode selector test | The actual Tiny Tapeout top ran at 16 MHz with slot 0. Normal mode gave audio and note LEDs. After clearing the switches and cueing S1, both `0xAA` and `0xA8` gave swimming and audible singing. In `0xAC` the mouth moved silently. |
+| Simulated display stream | All 128 frames matched the expected motion and scenery. The mouth test uses a synthetic rhythm. |
+| Tiny Tapeout wrapper | Simulation checked all 256 reset patterns. RTL and gate-level tests covered all three aquarium modes. |
+
+The mode test used a separate JTAG adapter to emulate the cable choices. It used the JB switches and BTN1, routed the selected audio pin to JA and drove the LCD on JD. It did not read flash. In aquarium modes the adapter showed the latched reset pattern on the JC LEDs for diagnosis. That pattern is specific to the test. The standard Arty aquarium build can show the note mask on its separate JC header. The chip uses the digit pins for the LCD and only uses the internal mask to animate the mouth in these modes.
+
+The JD10-high experiment emulates the downstream logic level. It leaves the LCD's power-up voltage ramp and the actual TT Audio pull-up untested. Both TT Audio stacks, demo-board clearance and operation on fabricated silicon still need physical checks. The LCD interface is write-only, so the player cannot detect a missing panel.
 
 ## Check the serial output
 

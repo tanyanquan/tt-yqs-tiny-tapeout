@@ -1,16 +1,31 @@
-## Experimental aquarium mode
+## Aquarium mode
 
-With the 16 MHz clock running, hold the selected switches high and all others low during reset and through release. Then choose any of the 64 slots and set the speed before raising S1. Every pattern except `0xA8`, `0xAA` and `0xAC` selects the seven-segment wiring below.
+With power off, select a row for the Pmods you have. Audio means the Tiny Tapeout Audio Pmod. An arrow means the second module plugs into the first. Check the 3.3 V and ground pins and physical clearance before applying power.
 
-**Original aquarium (`0xA8`, S4, S6 and S8)** — Plug the Audio Pmod into OUTPUT and optional QSPI directly into BIDIR.
+| Pmods | Reset | OUTPUT | BIDIR |
+| --- | --- | --- | --- |
+| None | All off | Empty | Empty |
+| Audio | All off | Audio | Empty |
+| QSPI | All off | Empty | QSPI |
+| Audio + QSPI | All off | Audio | QSPI |
+| LCD | `0xAC` | LCD | Empty |
+| LCD + QSPI | `0xAC` | LCD | QSPI |
+| LCD + Audio | `0xAA` | LCD | Audio |
+| LCD + Audio + QSPI | `0xAA` | LCD | Audio → QSPI |
 
-Use a MuseLab 0.96-inch ST7735S display with individual jumpers. Outputs 0, 1, 2, 3 and 6 drive CS#, MOSI, D/C, SCK and RESET# respectively. Outputs 4 and 5 stay low. Output 7 still drives the Audio Pmod. On the TT Audio Pmod v1.0 downstream header J2 use pins 1–4 and 9 for these five signals. Pin 10 is pulled high through 1 kΩ. Do not connect it to reset. Power off before wiring, use 3.3 V and common ground, and check the actual LCD reset contact by continuity to the panel connector J1 pin 6. The schematic and reference pin assignment disagree. Use the [wiring table](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/blob/experiment/steve-aquarium-st7735-turn/fpga/AQUARIUM.md).
+**Never attach QSPI directly to BIDIR in `0xAA` mode.** The [Audio Pmod](https://github.com/MichaelBell/tt-audio-pmod) uses BIDIR 7 for audio and pulls its downstream bit 7 high to deselect PSRAM B.
 
-**Stacked aquarium (`0xAA`, S2, S4, S6 and S8)** — Connect the LCD to OUTPUT. Outputs 0–5 are unchanged from `0xA8`. Outputs 6 and 7 both drive RESET#. Check the LCD pin orientation and physical clearance before plugging it in. Plug the [TT Audio Pmod](https://github.com/MichaelBell/tt-audio-pmod) into BIDIR and optional QSPI into its downstream header. The chip holds `uio[6:4]` high and sends audio on `uio[7]`. The Audio Pmod pulls downstream bit 7 high to deselect PSRAM B. **Never connect QSPI directly to BIDIR in `0xAA` mode.**
+Run the project at **16 MHz**. Hold only the listed switches high while `rst_n` is low and through release. S1 corresponds to `ui_in[0]`. All other reset patterns select the seven-segment digit.
 
-**Silent aquarium (`0xAC`, S3, S4, S6 and S8)** — Connect the LCD to OUTPUT as in `0xAA` and optional QSPI directly to BIDIR. Both outputs 6 and 7 drive RESET#. The chip holds `uio[7:4]` high. No pin carries audio, but Steve's mouth still follows the score or animation mask. Without flash, clear the slot switches after reset to play slot 0.
+- **Silent aquarium** — `0xAC` uses S3, S4, S6 and S8. Outputs 6 and 7 both drive LCD RESET#. BIDIR 7 stays high. Steve’s mouth still follows the score or animation mask.
+- **Stacked audio** — `0xAA` uses S2, S4, S6 and S8. Both LCD reset outputs are active as in `0xAC`. Connect the optional flash downstream of Audio.
+- **Alternative audio wiring** — `0xA8` uses S4, S6 and S8. Connect OUTPUT → Audio → LCD and leave BIDIR empty or plug QSPI directly into it. Output 6 drives RESET# and output 7 drives audio. The Audio Pmod pulls downstream pin 10 high through 1 kΩ, so a panel with reset on that contact relies on software reset. See the [wiring guide and jumper fallback](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/blob/main/fpga/AQUARIUM.md).
 
-The LCD receives a 4 MHz mode-0 SPI stream. The first complete frame takes approximately 0.72 seconds from reset release. Each following frame takes 51.202 ms. The mouth samples the note or animation mask at the start of each frame. The shortened startup sequence and physical module are unverified.
+After reset, clear all switches. Select the slot and speed, then raise S1. With no QSPI, leave S3–S8 low for slot 0. The selected wiring stays active until the next reset.
+
+The seven-segment digit shows notes and animation masks only in normal mode. In aquarium mode, OUTPUT 0–3 drive CS#, MOSI, D/C and SCK respectively. Outputs 4 and 5 stay low. The MuseLab 0.96-inch ST7735S receives 4 MHz mode-0 SPI. The first complete picture takes about 0.72 seconds. Each new frame takes 51.202 ms. Steve swims automatically and opens his mouth when any segment bit is set at the start of a frame.
+
+**Test status** — The LCD worked directly on Arty A7-100T JD, including startup, turning and singing. A second JTAG test with JD10 held high after configuration and JD9 pulsed worked on startup and after BTN1. A separate Arty test ran the Tiny Tapeout top at 16 MHz. All four reset selections worked after clearing the switches and cueing slot 0, including silent mouth movement in `0xAC`. That test used separate headers to emulate the wiring. Simulation covered all 256 reset patterns. Both physical Audio Pmod stacks and the fabricated ASIC remain untested.
 
 ## How it works
 
@@ -24,7 +39,7 @@ An optional Tiny Tapeout QSPI Pmod supplies scores and recordings in slots 1–6
 | `ui_in[1]` | Low for normal score tempo or 100 kHz PWM, high for double tempo or 200 kHz PWM |
 | `ui_in[2]` to `ui_in[7]` | Slot selection, with weights 1, 2, 4, 8, 16 and 32 respectively |
 
-Set slot and speed before the cue. The chip latches both when it accepts start. The two-stage synchronizer passes switch bounce, so use a clean edge for short clips or empty slots. The display shows the written note letter, blanks on rests and idle, and shows A or an embedded animation for PWM.
+Set slot and speed before the cue. The chip latches both when it accepts start. The two-stage synchronizer passes switch bounce, so use a clean edge for short clips or empty slots. The seven-segment digit shows the written note letter, blanks on rests and idle, and shows A or an embedded animation for PWM.
 
 ### Flash records
 
@@ -45,6 +60,8 @@ PWM drives the pin high for the encoded width, then low for the rest of the fram
 Terminate every stream with `00 00 00 00`. Slots set only the starting address. Reads continue into adjacent slots and can wrap around flash. A duration of 0 or 65,535 stops playback, including erased flash. A zero half-period stops a sounding score note. Zero-width PWM is valid.
 
 ## How to test
+
+The following steps use seven-segment mode. For the aquarium, use the wiring and reset pattern above.
 
 1. With power off, connect the Audio Pmod to **OUTPUT**. Choose Piezo for the sounder or Phono for the jack. Start at low volume. Leave **BIDIR** empty for the built-in test.
 2. Select the project at **16 MHz**. For ETR DIP control, set `mode = ASIC_MANUAL_INPUTS`, `clock_frequency = 16000000` and `uio_oe_pico = 0`. With all inputs low, hold `rst_n` low for at least one rising clock edge and release it. Allow three clocks with start low.

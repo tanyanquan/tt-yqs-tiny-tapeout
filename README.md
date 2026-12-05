@@ -1,16 +1,16 @@
 # Le Poisson Steve on Tiny Tapeout
 
-**Experimental ST7735S aquarium.** This branch adds a 160×80 animated display, keeps all audio and flash modes, and trades the Metal4 artwork for on-screen seaweed and sand. See [wiring and simulation](fpga/AQUARIUM.md) and [ASIC reset selection](docs/info.md#experimental-aquarium-mode). Bench validation is pending. The submitted project is unchanged.
+Steve sings an eight-bar melody and swims on an optional 160×80 MuseLab ST7735S LCD. With no Pmods, the demo board’s seven-segment digit shows his notes. See the [wiring guide](fpga/AQUARIUM.md) and [ASIC reset selection](docs/info.md#aquarium-mode).
 
-A one-tile GF180 music player with a **16 MHz clock** and one audio pin. Slot 0 plays the [eight-bar vocal melody](score/lead.txt) of Tomo’s *Le Poisson Steve* as square waves. The lead starts immediately on E4, holds D4 across bars 4 and 5, then stops after 16 seconds. For a live demo, play the backing track separately and cue the chip on the opening note.
+The one-tile GF180 player runs at **16 MHz**. Slot 0 plays the [eight-bar vocal melody](score/lead.txt) of Tomo’s *Le Poisson Steve* as square waves. The lead starts immediately on E4, holds D4 across bars 4 and 5, then stops after 16 seconds. For a live demo, play the backing track separately and cue the chip on the opening note.
 
 An optional 16 MiB QSPI Pmod adds 63 starting addresses for scores and full-range PWM recordings. The player recognizes each record automatically. Both formats use the same project clock.
 
-### Choose your Pmods
+## Choose your Pmods
 
-These eight layouts are designed for plug-in use. **Check LCD pin orientation, reset contact and physical clearance before connecting.** The hardware combinations still need bench testing. An arrow means the second module plugs into the first.
+Power off before wiring. Check the connector orientation, 3.3 V and ground pins, and clearance between modules. **Audio** means the Tiny Tapeout Audio Pmod with its pass-through header. An arrow means the second module plugs into the first. These are the intended Tiny Tapeout connections. See [what has been tested](#what-has-been-tested) before stacking modules.
 
-| Pmods available | Hold through reset release | OUTPUT | BIDIR |
+| Pmods available | Reset selection | OUTPUT | BIDIR |
 | --- | --- | --- | --- |
 | None | All off | Empty | Empty |
 | Audio | All off | Audio | Empty |
@@ -21,11 +21,30 @@ These eight layouts are designed for plug-in use. **Check LCD pin orientation, r
 | LCD + Audio | `0xAA` | LCD | Audio |
 | LCD + Audio + QSPI | `0xAA` | LCD | Audio → QSPI |
 
-For silent playback (`0xAC`), turn on only S3, S4, S6 and S8. For stacked audio (`0xAA`), use S2 instead of S3. Both drive LCD RESET# on outputs 6 and 7. With no QSPI, select slot 0 after reset for the built-in tune. Steve's mouth still follows the score without audio.
+**Never plug QSPI directly into BIDIR in `0xAA` mode.** Audio occupies BIDIR 7. The [Audio Pmod](https://github.com/MichaelBell/tt-audio-pmod) pulls downstream bit 7 high to keep PSRAM B deselected.
 
-The original `0xA8` wiring (only S4, S6 and S8 on) keeps Audio on OUTPUT and optional QSPI directly on BIDIR. The LCD uses the Audio pass-through with RESET# on output 6 and may need jumpers. All other reset patterns select the seven-segment digit.
+### Select the wiring at reset
 
-**Never connect QSPI directly to BIDIR in `0xAA` mode.** The [TT Audio Pmod](https://github.com/MichaelBell/tt-audio-pmod) pulls downstream bit 7 high to deselect PSRAM B. Power off before rewiring and [verify the LCD reset contact](fpga/AQUARIUM.md#wiring-with-the-power-disconnected). After reset, choose any slot and speed as usual.
+With the 16 MHz clock running, turn on only the listed switches and hold them through reset release. S1 is input bit 0. All other patterns select the seven-segment digit.
+
+| Pattern | Switches on | What happens |
+| --- | --- | --- |
+| `0xAC` | S3, S4, S6, S8 | Silent aquarium. Both OUTPUT 6 and 7 reset the LCD. Steve’s mouth still follows the score or animation mask. |
+| `0xAA` | S2, S4, S6, S8 | Same LCD reset wiring, with audio on BIDIR 7. |
+| `0xA8` | S4, S6, S8 | Alternative for either LCD + Audio row. Use OUTPUT → Audio → LCD. Leave BIDIR empty or connect QSPI directly. |
+
+In `0xA8`, OUTPUT 6 pulses RESET# and OUTPUT 7 drives audio. The Audio Pmod pulls downstream pin 10 high. If the LCD takes reset on that contact, it relies on software reset. Test the stack before relying on it. The [wiring guide](fpga/AQUARIUM.md#wiring-with-the-power-disconnected) covers the reset jumper fallback.
+
+**After reset, clear the switches.** The aquarium starts swimming automatically. The wiring stays latched until the next reset. Choose a [slot and speed](#select-a-song), then raise S1 to cue playback. With no QSPI, leave S3–S8 off for the built-in tune. Lower S1 before each new cue.
+
+**Note display** — Only normal mode shows letters or seven-segment animations on the digit. In all aquarium modes, the LCD uses those pins. Steve opens his mouth if any bit of the internal note or animation mask is set when the frame starts. The LCD does not draw the note letter.
+
+### What has been tested
+
+- **Arty A7-100T with the LCD directly on JD** — The picture, turns and singing worked with reset pulses on JD9 and JD10. After a power cycle and JTAG reload, the aquarium also started and recovered after BTN1 with JD9 pulsed and JD10 driven high after configuration. These builds always enabled the aquarium.
+- **Mode selection on the Arty** — A separate JTAG test ran the actual Tiny Tapeout top at 16 MHz with the built-in tune. All four modes worked after clearing the switches and cueing S1. Normal mode gave sound and note LEDs. The aquarium sang audibly in `0xA8` and `0xAA` and silently in `0xAC`. The FPGA adapter routed signals to separate headers to emulate the wiring. It did not use external flash.
+- **ASIC verification** — A local sweep checked all 256 reset patterns. The [RTL and gate-level tests](test/README.md) exercised all three aquarium modes and normal playback. The [one-tile GDS run](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47425923166) for `4527305` passed precheck and formal equivalence.
+- **Still to test** — The actual Audio → LCD and Audio → QSPI stacks, mechanical fit on the Tiny Tapeout board and fabricated silicon. Driving JD10 high after FPGA configuration does not reproduce the Audio Pmod’s 1 kΩ pull-up during power-up.
 
 [Pinout and record format](docs/info.md) · [Arty A7 guide](fpga/README.md) · [Simulation and WAV](test/README.md) · [GitHub Actions](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions)
 
@@ -138,7 +157,7 @@ A 20-second 200 kHz recording uses 16,000,004 bytes including the stop word. It 
 
 ### Animate the seven-segment display
 
-Build the player from this branch before using animated clips. Earlier hardware only understands the default `--display letter` format. Slot 0 and ordinary scores always show their note letters.
+Earlier players only understand the default `--display letter` format. In digit mode, slot 0 and ordinary scores show their note letters.
 
 ```sh
 python3 score/encode_pwm.py clip.wav --slot 1 --display mouth -o build/singing.bin
@@ -184,6 +203,6 @@ At 8 MHz SPI the player captures MISO on the 16 MHz clock edge that drives SCK l
 
 ## Silicon art
 
-The 27 × 18 µm Metal4 fish is omitted on this experimental branch. The original artwork is preserved here for reference. [Artwork generator](macros/draw_fish.py)
+The aquarium design omits the 27 × 18 µm Metal4 fish. The original artwork is preserved here for reference. [Artwork generator](macros/draw_fish.py)
 
 ![Metal4 fish with feet swimming toward an eighth note](macros/fish.png)
