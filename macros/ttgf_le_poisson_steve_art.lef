@@ -8,6 +8,12 @@ MACRO ttgf_le_poisson_steve_art
   SIZE 27 BY 18 ;
   SYMMETRY X Y ;
   OBS
+    LAYER Metal1 ;
+      RECT 0 0 27 18 ;
+    LAYER Metal2 ;
+      RECT 0 0 27 18 ;
+    LAYER Metal3 ;
+      RECT 0 0 27 18 ;
     LAYER Metal4 ;
       RECT 0 0 27 18 ;
   END
