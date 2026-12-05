@@ -2,7 +2,7 @@
 
 Steve sings an eight-bar melody and swims on an optional 160×80 MuseLab ST7735S LCD. With no Pmods, the demo board’s seven-segment digit shows his notes. See the [wiring guide](fpga/AQUARIUM.md) and [ASIC reset selection](docs/info.md#aquarium-mode).
 
-The one-tile GF180 player runs at **16 MHz**. Slot 0 plays the [eight-bar vocal melody](score/lead.txt) of Tomo’s *Le Poisson Steve* as square waves. One pass lasts 16 seconds at normal tempo. The lead starts immediately on E4 and holds D4 across bars 4 and 5. For a live demo, play the backing track separately and cue the chip on the opening note.
+The one-tile GF180 player runs at **16 MHz**. Slot 0 plays the [eight-bar vocal melody](score/lead.txt) of Tomo’s *Le Poisson Steve* as square waves. Each pass ends with a ten-beat rest (2½ bars). At normal tempo the melody lasts 16 seconds, followed by 5 seconds of silence. At double tempo the melody lasts 8 seconds, followed by 2.5 seconds of silence. The lead starts immediately on E4 and holds D4 across bars 4 and 5. For a live demo, play the backing track separately and cue the chip on the opening note.
 
 An optional 16 MiB QSPI Pmod adds 63 starting addresses for scores and full-range PWM recordings. The player recognizes each record automatically. Both formats use the same project clock.
 
@@ -54,8 +54,8 @@ In `0xA8`, OUTPUT 6 pulses RESET# and OUTPUT 7 drives audio. The Audio Pmod pull
 
 1. With power off, plug the Tiny Tapeout Audio Pmod into **OUTPUT**. Start at low volume. Leave **BIDIR** empty for slot 0.
 2. Select `tt_um_tanyanquan_le_poisson_steve` and run the project at **16 MHz**. On an ETR board use manual inputs for the DIP switches. Leave the controller’s bidirectional drivers off. See the [ETR setup guide](https://tinytapeout.com/guides/get-started-demoboard-etr/).
-3. Set all eight inputs low, pulse active-low reset, then raise `ui_in[0]`. The digit shows E. Leave start high and listen for the opening E4 again after 16 seconds. Lower start during the repeat and let that pass finish.
-4. Set `ui_in[1]` high, raise start and lower it again. Steve plays once in 8 seconds at the same pitch. Reset stops playback on the next clock edge. A start held through reset needs a fresh low-to-high transition.
+3. Set all eight inputs low, pulse active-low reset, then raise `ui_in[0]`. The digit shows E. Leave start high and listen for the opening E4 again after 21 seconds. Lower start during the repeat and let that pass finish.
+4. Set `ui_in[1]` high, raise start and lower it again. Steve plays at the same pitch for 8 seconds, then rests for 2.5 seconds. Reset stops playback on the next clock edge. A start held through reset needs a fresh low-to-high transition.
 
 For the ETR board’s physical DIP switches, add or update this section in the board’s `config.ini`. The [firmware](https://github.com/TinyTapeout/tt-micropython-firmware/blob/main/src/ttboard/demoboard.py) stops the project clock if a project section omits `clock_frequency`.
 
@@ -83,9 +83,11 @@ The Tiny Tapeout inputs and the Arty’s MuseLab switches use the same logical o
 
 | Content | Tiny Tapeout or Arty JD | Arty 100T onboard | Normal / fast |
 | --- | --- | --- | --- |
-| Steve, built in | 0 | 0 | 16 s / 8 s |
+| Steve, built in (including rest) | 0 | 0 | 21 s / 10.5 s |
 | Harbor Lights | 1 | 16 | 8 s / 4 s |
 | Bubble Trail | 2 | 17 | 4 s / 2 s |
+
+The closing rest belongs to slot 0 only. During that rest the player stays busy with audio low and the digit blank. Lower S1 to prevent a repeat, or reset to return to idle immediately.
 
 These are the **default library** assignments. The Arty onboard wrapper protects the first 4 MiB of boot flash by blocking slots 1–15. Its [separate recording example](fpga/README.md#recorded-audio-in-slot-18) uses S4 + S7 for slot 18 and S2 high for 200 kHz. The ASIC and JD Pmod can start at any external slot from 1 to 63.
 
@@ -139,7 +141,7 @@ The packer rounds musical boundaries to hardware units. Each event must fit 2–
 | Normal | 160 µs | 320 µs | 10.48544 s |
 | Double speed | 80 µs | 160 µs | 5.24272 s |
 
-To change the built-in melody, edit [lead.txt](score/lead.txt), run `python3 score/generate_steve_rom.py` and rebuild the design. The generated ROM is fixed in silicon. External songs can be replaced after fabrication.
+To change the built-in melody, edit [lead.txt](score/lead.txt), run `python3 score/generate_steve_rom.py` and rebuild the design. The generator appends a single `R:40` rest after the eight written bars. The generated ROM is fixed in silicon. External songs can be replaced after fabrication.
 
 ## Play recorded audio at 16 MHz
 

@@ -10,12 +10,21 @@ from pack import encode_score
 OUTPUT = Path(__file__).resolve().parents[1] / "src" / "steve_rom.v"
 
 
+BPM = 120
+CLOSING_BEATS = 10
+
+
 def generate_rom():
     events = read_events(SCORE)
+    # The fractional final bar belongs to ROM only. Keep the written score
+    # and flash encoder in complete 4/4 bars. R:40 at 120 BPM is 31,250 units.
+    events.append((events[-1][0] + 1, "R", None, 4 * CLOSING_BEATS))
     if len(events) > 63:
         raise ValueError("The six-bit Steve ROM index has room for 63 events and the terminator")
-    encoded = encode_score(SCORE, 120)
+    encoded = encode_score(SCORE, BPM)
     words = [int.from_bytes(encoded[i:i+4], "big") for i in range(0, len(encoded), 4)]
+    # A zero pitch with a nonzero duration is a rest, followed by the usual stop.
+    words.insert(-1, round(CLOSING_BEATS * 60_000_000 / (BPM * 160)))
     # Zero denotes both the silent pitch and the terminating duration.
     tones = sorted({word >> 16 for word in words})
     durations = sorted({word & 0xffff for word in words})

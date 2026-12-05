@@ -13,7 +13,7 @@ make -C test -B SIM=icarus
 python -m cocotb_tools.check_results test/results.xml
 ```
 
-Expect 11 cocotb tests through the Tiny Tapeout pins and 12 Python tests covering the encoders and diagnostic image. Allow several minutes for the two complete Steve playbacks, which alone simulate 384 million clock cycles. The [test workflow](../.github/workflows/test.yaml) also builds the demo scores. Its `test-results` artifact contains the WAV, FST trace and XML report. The separate `qspi-song-library` artifact contains the flash image.
+Expect 12 cocotb tests through the Tiny Tapeout pins and 12 Python tests covering the encoders and diagnostic image. Allow several minutes for the two complete Steve playbacks, which alone simulate 504 million clock cycles. The [test workflow](../.github/workflows/test.yaml) also builds the demo scores. Its `test-results` artifact contains the WAV, FST trace and XML report. The separate `qspi-song-library` artifact contains the flash image.
 
 ## Listen to Steve
 
@@ -24,7 +24,7 @@ make -C test -B SIM=icarus COCOTB_TEST_FILTER=builtin_steve_without_flash
 python -m cocotb_tools.check_results test/results.xml
 ```
 
-The WAV contains 16 seconds of the built-in square-wave melody, starting on E4. The test timestamps transitions on `uo_out[7]` from the first event and holds each level until the next edge. It writes 768,000 unsigned 8-bit mono samples at 48 kHz, with 128 for low and 192 for high. This captures the digital pin before the Audio Pmod's analog filter. The WAV sample rate is independent of the PWM carrier used for recorded clips.
+The 21-second WAV starts on E4 and contains the 16-second square-wave melody followed by a 5-second rest. The test timestamps transitions on `uo_out[7]` from the first event and holds each level until the next edge. It writes 1,008,000 unsigned 8-bit mono samples at 48 kHz, with 128 for low and 192 for high. This captures the digital pin before the Audio Pmod's analog filter. The WAV sample rate is independent of the PWM carrier used for recorded clips.
 
 ## Check PWM and SPI quickly
 
@@ -54,8 +54,8 @@ The testbench drives one 16 MHz project clock. A simulated mode-0 SPI NOR accept
 
 | Cocotb test | Expected behavior |
 | --- | --- |
-| `builtin_steve_without_flash` | Slot 0 plays all eight bars with MISO floating and the flash bus idle. Pitch, rests, note letters and timing match [the written score](../score/lead.txt). D4 stays in phase across bars 4–5. Holding S1 repeats the opening E4 after 16 seconds. |
-| `flash_to_builtin_and_back` | Slot 0 plays in 8 seconds at double tempo, ignoring a different word at flash address zero. Both external demos start on the expected pitch and letter. |
+| `builtin_steve_without_flash` | Slot 0 plays all eight bars with MISO floating and the flash bus idle. Pitch, rests, note letters and timing match [the written score](../score/lead.txt). D4 stays in phase across bars 4–5. Holding S1 repeats the opening E4 after the ten-beat rest, 21 seconds from the first E4. |
+| `flash_to_builtin_and_back` | Slot 0 plays for 8 seconds and rests for 2.5 seconds at double tempo, ignoring a different word at flash address zero. Both external demos start on the expected pitch and letter. |
 | `exact_boundaries_and_recue` | Slot 63 starts at `0xFC0000`. Note and rest lengths halve at double tempo without pitch changes. Lowering S1 allows one pass. Switch changes leave the current pass unchanged. |
 | `held_start_loops_and_resamples` | Held S1 repeats slot 10, then switches to slot 11 at 200 kHz on the next pass. Each repeat issues a fresh read. Releasing S1 mid-clip lets it finish and return to idle. |
 | `flashed_pickup_and_enharmonic_notes` | The packed RTL example starts with a 124.96 ms rest. Db4 and C#4 share a 1,804 µs half-period and display `d` and `C` respectively. |
