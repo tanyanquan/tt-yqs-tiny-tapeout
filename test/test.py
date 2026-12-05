@@ -397,7 +397,7 @@ async def check_builtin_song(dut, fast):
     dut.ui_in.value = (63 << 2) | (int(not fast) << 1) | 1
 
     if GATES:
-        # About 508 million melody cycles run at RTL. Exercise the
+        # Full-length passes run at RTL. Exercise the
         # actual ROM, first divider reloads and reset at gate level.
         await at_ns(onset + 25)
         assert int(dut.uo_out.value) == 0x80 | SEGMENTS["E"]
@@ -408,6 +408,11 @@ async def check_builtin_song(dut, fast):
         recorder.cancel()
         bus_guard.cancel()
         return
+
+    # Release through all internal rests, then reassert during the last E4.
+    # Neither edge should interrupt the eight bars or select flash early.
+    if not fast:
+        dut.ui_in.value = 63 << 2 | 2
 
     # Derive event boundaries from the human-written score, independently of
     # either ROM generator or flash packing. Coalesce the D4 across bars 4–5.
@@ -462,23 +467,28 @@ async def check_builtin_song(dut, fast):
         if pitch == "R":
             assert len(edges) == rest_edge_count, "Audio toggled during a rest"
     assert elapsed_ns == (8 if fast else 16) * NS_PER_SECOND
+    if not fast:
+        dut.ui_in.value = 1
     # The final pause follows the video timing, outside the written bars.
     await at_ns(onset + elapsed_ns + 500)
     assert_quiet(dut)
     before_rest = len(edges)
-    elapsed_ns = 10_590_480_000 if fast else 21_180_960_000
-    await at_ns(onset + elapsed_ns - 500)
-    assert_quiet(dut)
-    assert len(edges) == before_rest, "Audio toggled during the closing rest"
-    # Use the two existing full-score runs to exercise repeat and release.
-    # Return to slot 0 for a repeat at normal speed. Release S1 at 2x.
-    dut.ui_in.value = 0 if fast else 1
-    await at_ns(onset + elapsed_ns + 25)
-    assert_quiet(dut)
-    await at_ns(onset + elapsed_ns + 500)
     if fast:
+        # Release 100 ms into the pause. The caller immediately cues flash
+        # slot 1, well before the original 2.59048 s pause would expire.
+        await at_ns(onset + elapsed_ns + 100_000_000)
+        dut.ui_in.value = 0
+        await ClockCycles(dut.clk, 4)
         assert_quiet(dut)
+        assert len(edges) == before_rest
     else:
+        elapsed_ns = 21_180_960_000
+        await at_ns(onset + elapsed_ns - 500)
+        assert_quiet(dut)
+        assert len(edges) == before_rest, "Audio toggled during the closing rest"
+        await at_ns(onset + elapsed_ns + 25)
+        assert_quiet(dut)
+        await at_ns(onset + elapsed_ns + 500)
         assert int(dut.uo_out.value) == 0x80 | SEGMENTS["E"]
         await with_timeout(FallingEdge(dut.audio_pin), 2, "ms")
         assert abs(get_sim_time(unit="ns") - onset - elapsed_ns - 125 - 1_517_000) < 20

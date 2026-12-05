@@ -54,8 +54,8 @@ The testbench drives one 16 MHz project clock. A simulated mode-0 SPI NOR accept
 
 | Cocotb test | Expected behavior |
 | --- | --- |
-| `builtin_steve_without_flash` | Slot 0 plays all eight bars with MISO floating and the flash bus idle. Pitch, rests, note letters and timing match [the written score](../score/lead.txt). D4 stays in phase across bars 4–5. Holding S1 repeats the opening E4 after the closing rest, two clocks after the 21.18096-second pass. |
-| `flash_to_builtin_and_back` | Slot 0 plays for 8 seconds and rests for 2.59048 seconds at double tempo, ignoring a different word at flash address zero. Both external demos start on the expected pitch and letter. |
+| `builtin_steve_without_flash` | Slot 0 plays all eight bars with MISO floating and the flash bus idle. Pitch, rests, note letters and timing match [the written score](../score/lead.txt). D4 stays in phase across bars 4–5. Releasing S1 through the internal rests and raising it again during the last E4 repeats the opening E4 after the closing rest, two clocks after the 21.18096-second pass. |
+| `flash_to_builtin_and_back` | Slot 0 plays for 8 seconds at double tempo, ignoring a different word at flash address zero. Releasing S1 100 ms into the closing rest allows an immediate flash cue. Both external demos start on the expected pitch and letter. |
 | `exact_boundaries_and_recue` | Slot 63 starts at `0xFC0000`. Note and rest lengths halve at double tempo without pitch changes. Lowering S1 allows one pass. Switch changes leave the current pass unchanged. |
 | `held_start_loops_and_resamples` | Held S1 repeats slot 10, then switches to slot 11 at 200 kHz on the next pass. Each repeat issues a fresh read. Releasing S1 mid-clip lets it finish and return to idle. |
 | `flashed_pickup_and_enharmonic_notes` | The packed RTL example starts with a 124.96 ms rest. Db4 and C#4 share a 1,804 µs half-period and display `d` and `C` respectively. |

@@ -16,6 +16,13 @@ always @(posedge clk) begin
             assert (previous_start == (!$past(rst_n) || $past(start)));
         end
         if ($past(rst_n)) begin
+            // A low S1 clears the final built-in rest on this enable,
+            // whether released before the rest or partway through it.
+            if ($past(active_event && select_n && !sounding && !start && steve_record == 0))
+                assert (state == IDLE && !active_event && !previous_start);
+            if ($past(active_event && !(step && ticks_left == 0 && units_left == 1) &&
+                      (!select_n || sounding || start || steve_record != 0)))
+                assert (active_event && segments == $past(segments));
             if ($past(state == IDLE && (!start || previous_start)))
                 assert (state == IDLE);
             if ($past(state == IDLE && start && !previous_start)) begin

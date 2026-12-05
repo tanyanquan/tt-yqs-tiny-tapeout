@@ -56,7 +56,10 @@ module flash_player (
     // Clock enables only. SPI runs at the full player rate in both modes.
     // A melody advances on every 16th enable, including the last tick.
     wire step = pwm || (&phase);
-    wire event_ends = step && (ticks_left == 0) && (units_left == 16'd1);
+    // Only the closing ROM rest has silence followed by the end marker.
+    // Sample S1 throughout it so a new cue needn't wait for the video loop.
+    wire release_rest = select_n && !start && !sounding && (next_units == 0);
+    wire event_ends = release_rest || (step && (ticks_left == 0) && (units_left == 16'd1));
     wire take_record = (state == READY) && (!active_event || event_ends);
     wire cue = (state == IDLE) && start && !previous_start;
     wire shifting = (state == COMMAND) || (state == RECEIVE);

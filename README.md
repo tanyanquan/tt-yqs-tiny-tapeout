@@ -2,7 +2,7 @@
 
 Steve sings an eight-bar melody and swims on an optional 160×80 MuseLab ST7735S LCD. With no Pmods, the demo board’s seven-segment digit shows his notes. See the [wiring guide](fpga/AQUARIUM.md) and [ASIC reset selection](docs/info.md#aquarium-mode).
 
-The one-tile GF180 player runs at **16 MHz**. Slot 0 plays the [eight-bar vocal melody](score/lead.txt) of Tomo’s *Le Poisson Steve* as square waves. Each pass ends with a rest timed for the [YouTube Short](https://www.youtube.com/shorts/V4ygI1MzwFA). At normal tempo the melody lasts 16 seconds, followed by 5.18096 seconds of silence. At double tempo the melody lasts 8 seconds, followed by 2.59048 seconds of silence. The lead starts immediately on E4 and holds D4 across bars 4 and 5. For a live demo, play the backing track separately and cue the chip on the opening note.
+The one-tile GF180 player runs at **16 MHz**. Slot 0 plays the [eight-bar vocal melody](score/lead.txt) of Tomo’s *Le Poisson Steve* as square waves. Holding S1 adds a closing rest timed for the [YouTube Short](https://www.youtube.com/shorts/V4ygI1MzwFA). The melody lasts 16 seconds at normal tempo or 8 seconds at double tempo. The optional rest adds 5.18096 or 2.59048 seconds respectively. The lead starts immediately on E4 and holds D4 across bars 4 and 5. For a live demo, play the backing track separately and cue the chip on the opening note.
 
 An optional 16 MiB QSPI Pmod adds 63 starting addresses for scores and full-range PWM recordings. The player recognizes each record automatically. Both formats use the same project clock.
 
@@ -55,7 +55,7 @@ In `0xA8`, OUTPUT 6 pulses RESET# and OUTPUT 7 drives audio. The Audio Pmod pull
 1. With power off, plug the Tiny Tapeout Audio Pmod into **OUTPUT**. Start at low volume. Leave **BIDIR** empty for slot 0.
 2. Select `tt_um_tanyanquan_le_poisson_steve` and run the project at **16 MHz**. On an ETR board use manual inputs for the DIP switches. Leave the controller’s bidirectional drivers off. See the [ETR setup guide](https://tinytapeout.com/guides/get-started-demoboard-etr/).
 3. Set all eight inputs low, pulse active-low reset, then raise `ui_in[0]`. The digit shows E. Leave start high and listen for the opening E4 again after 21.18096 seconds. Lower start during the repeat and let that pass finish.
-4. Set `ui_in[1]` high, raise start and lower it again. Steve plays at the same pitch for 8 seconds, then rests for 2.59048 seconds. Reset stops playback on the next clock edge. A start held through reset needs a fresh low-to-high transition.
+4. Set `ui_in[1]` high, raise start and lower it again. Steve plays at the same pitch for 8 seconds and returns to idle. Reset stops playback on the next clock edge. A start held through reset needs a fresh low-to-high transition.
 
 For the ETR board’s physical DIP switches, add or update this section in the board’s `config.ini`. The [firmware](https://github.com/TinyTapeout/tt-micropython-firmware/blob/main/src/ttboard/demoboard.py) stops the project clock if a project section omits `clock_frequency`.
 
@@ -83,13 +83,13 @@ The Tiny Tapeout inputs and the Arty’s MuseLab switches use the same logical o
 
 | Content | Tiny Tapeout or Arty JD | Arty 100T onboard | Normal / fast |
 | --- | --- | --- | --- |
-| Steve, built in (including rest) | 0 | 0 | 21.18096 s / 10.59048 s |
+| Steve, built in (S1 held) | 0 | 0 | 21.18096 s / 10.59048 s |
 | Harbor Lights | 1 | 16 | 8 s / 4 s |
 | Bubble Trail | 2 | 17 | 4 s / 2 s |
 
 For a repeating video, align the first E4 with the opening frame and hold S1. At 16 MHz, the closing rest rounds to 32,381 units of 160 µs each. Including two clocks to restart, consecutive E4 cues are 21.180960125 seconds apart at normal speed or 10.590480125 seconds apart at double speed. With a 21.181-second video and the nominal clock, the audio starts about 40 µs earlier on each repeat.
 
-The closing rest belongs to slot 0 only. During that rest the player stays busy with audio low and the digit blank. Lower S1 to prevent a repeat, or reset to return to idle immediately.
+Only slot 0 has this closing rest. If S1 is low at the last note’s end, the player skips the rest. If you lower S1 during the rest, the player returns to idle immediately. Select another song and raise S1 to cue it. Rests within the melody and all flash records keep their full duration.
 
 These are the **default library** assignments. The Arty onboard wrapper protects the first 4 MiB of boot flash by blocking slots 1–15. Its [separate recording example](fpga/README.md#recorded-audio-in-slot-18) uses S4 + S7 for slot 18 and S2 high for 200 kHz. The ASIC and JD Pmod can start at any external slot from 1 to 63.
 

@@ -29,7 +29,7 @@ The `muselab` build needs the switch module on JB to start playback. For a bare 
 1. Check the 35T or 100T marking. Run **one** matching command from the repository root in a Vivado shell. The onboard build also needs Python 3 on PATH. The commands build files only.
 2. Connect USB and open **Vivado → Hardware Manager → Open Target → Auto Connect**. Check that the FPGA part matches the board. Right-click the FPGA, choose **Program Device**, select the generated `.bit` and click **Program**. Wait for DONE.
 3. Turn all MuseLab switches OFF, tap **BTN1** to reset and leave S1 OFF for at least 10 ms. Flip **S1 ON**. Steve opens on E4 (about 329.6 Hz). D0, D3, D4, D5 and D6 light for E. D7 follows the audio. The tied D4 continues across bars 4 and 5.
-4. Leave S1 ON and listen for the opening E4 again after 21.18096 seconds (16 seconds of melody plus a 5.18096-second rest). Turn S1 OFF during the repeat to let that pass finish. For one fast pass, set S2 ON, raise S1 and lower it again. Steve plays for 8 seconds at the same pitch, then rests for 2.59048 seconds. BTN1 stops playback. If S1 stays ON through reset, switch it OFF and ON again to restart.
+4. Leave S1 ON and listen for the opening E4 again after 21.18096 seconds (16 seconds of melody plus a 5.18096-second rest). Turn S1 OFF during the repeated melody to skip its closing rest, or during the rest to end it as soon as the release registers. For one fast pass, set S2 ON, raise S1 and lower it again. Steve plays for 8 seconds at the same pitch. Holding S1 would add a 2.59048-second rest before repeating. BTN1 stops playback. If S1 stays ON through reset, switch it OFF and ON again to restart.
 
 | Profile | Build command | Generated bitstream |
 | --- | --- | --- |
@@ -55,7 +55,7 @@ The first 4 MiB are reserved for FPGA configuration. The wrapper redirects slot 
 
 | Slot | Address switches ON | Default combined image | S2 OFF | S2 ON |
 | --- | --- | --- | --- | --- |
-| 0 | None | Steve in ROM, including closing rest | 21.18096 s | 10.59048 s |
+| 0 | None | Steve in ROM, S1 held | 21.18096 s | 10.59048 s |
 | 1–15 | S3 for slot 1 | Reserved | Silent | Silent |
 | 16 | S7 | Harbor Lights at `0x400000` | 8 s | 4 s |
 | 17 | S3 + S7 | Bubble Trail at `0x440000` | 4 s | 2 s |

@@ -33,7 +33,7 @@ The seven-segment digit shows notes and animation masks only in normal mode. In 
 
 The player uses one **16 MHz** clock and one audio pin. Slot 0 plays the eight-bar vocal melody of Tomo’s *Le Poisson Steve* from on-chip ROM. It begins on E4 with no opening rest. D4 is tied across bars 4 and 5. The chip plays the lead alone. Cue it against a separate backing track if desired.
 
-Slot 0 ends with a closing rest. At normal tempo each pass lasts 21.18096 seconds (16 seconds of melody and 5.18096 seconds of silence). At double tempo it lasts 10.59048 seconds (8 seconds of melody and 2.59048 seconds of silence). During the rest the digit is blank and the player remains busy even if S1 goes low. Reset can interrupt the rest. Flash slots keep their own timing.
+Holding S1 adds a closing rest to slot 0. At normal tempo each pass lasts 21.18096 seconds (16 seconds of melody and 5.18096 seconds of silence). At double tempo it lasts 10.59048 seconds (8 seconds of melody and 2.59048 seconds of silence). If S1 is low when the melody ends, the player skips the closing rest. During the rest the digit is blank. Lower S1 to return to idle immediately, then raise it to cue another song. Rests within the melody and flash slots keep their own timing.
 
 An optional Tiny Tapeout QSPI Pmod supplies scores and recordings in slots 1–63. Slot N starts at byte N × 262144. Slot 0 never accesses flash. The player issues one mode-0 SPI read (command `0x03` and a 24-bit address), then fetches each 32-bit record while the previous one plays. SCK runs at 8 MHz and pauses low between reads. The next word takes 64 project clocks, leaving 16 clocks before even the shortest frame ends.
 
@@ -71,7 +71,7 @@ The following steps use seven-segment mode. For the aquarium, use the wiring and
 
 1. With power off, connect the Audio Pmod to **OUTPUT**. Choose Piezo for the sounder or Phono for the jack. Start at low volume. Leave **BIDIR** empty for the built-in test.
 2. Select the project at **16 MHz**. For ETR DIP control, set `mode = ASIC_MANUAL_INPUTS`, `clock_frequency = 16000000` and `uio_oe_pico = 0`. With all inputs low, hold `rst_n` low for at least one rising clock edge and release it. Allow three clocks with start low.
-3. Raise S1. The digit shows E. Keep S1 high and check for another opening E4 after 21.18096 seconds. Lower S1 during the repeat and let it finish. Set S2 high, then raise and lower S1 for one 10.59048-second pass at the same pitch.
+3. Raise S1. The digit shows E. Keep S1 high and check for another opening E4 after 21.18096 seconds. Lower S1 during the repeat and let it finish. Set S2 high, then raise and lower S1 for one 8-second pass at the same pitch without the closing rest.
 4. For flash playback, power down and fit the QSPI Pmod on **BIDIR**. Follow the [flash guide](https://tinytapeout.com/guides/configure-flash-qspi-pmod/). Program the [demo library](https://github.com/tanyanquan/tt-yqs-tiny-tapeout#program-the-external-qspi-pmod) at byte 0 or a compact payload at its printed offset. Return the board to playback mode and reset. With bit 1 low, the demo library plays Harbor Lights in slot 1 for 8 seconds and Bubble Trail in slot 2 for 4 seconds.
 5. For recordings, match bit 1 to the encoded file. Use high for the default 200 kHz carrier recommended by the [Audio Pmod designer](https://github.com/MichaelBell/tt-audio-pmod) or low for a separate 100 kHz file encoded with `--normal`. Both settings use the same SPI clock.
 
