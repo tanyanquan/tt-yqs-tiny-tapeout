@@ -4,6 +4,10 @@ wire [7:0] age = (fast ? 8'd79 : 8'd159) - ticks_left;
 wire [7:0] pending_edges = {2'b0, bit_index, 1'b0} + (sclk ? 8'd1 : 8'd2);
 always @(posedge clk) begin
     assert (ce);
+    // The record after the closing rest is the first all-zero word.
+    assert ((steve_record[15:0] == 0) == (steve_index >= 38));
+    assert (steve_index != 37 || steve_record == 32'd32381);
+    assert (steve_index < 38 || steve_record == 0);
     if (!$initstate) begin
         if (!$past(rst_n) || $past(take_record && stop_record)) begin
             assert (state == IDLE && select_n && !active_event);

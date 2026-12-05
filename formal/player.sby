@@ -8,6 +8,9 @@ smtbmc z3
 [script]
 read -formal aquarium.v project.v flash_player.v steve_rom.v
 prep -top tt_um_tanyanquan_le_poisson_steve
+# Keep the score fixed even in the arbitrary starting state of induction.
+memory_map steve_rom
+opt_clean
 
 [files]
 src/aquarium.v

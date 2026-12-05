@@ -42,7 +42,10 @@ physical correctness of the peripheral are outside these proofs.
   and player. They check pin directions, reset, start sampling, the initial
   SPI command/address, source and speed retention, ROM isolation, no
   prefetch underrun, PWM duration and high time, bitmap capture and
-  stability, and stopping on an end marker. The prefetch invariant counts
+  stability, and stopping on an end marker. The proof maps the score ROM
+  to constant logic so induction uses the actual score. It checks the
+  closing rest and end marker, early release, and preservation of other
+  events until their timers expire. The prefetch invariant counts
   the remaining SCK edges against the shortest event. No assumption
   requires flash to contain a stop word. An endless stream can play forever.
   The tests in `test/` still check musical content and real transactions.
