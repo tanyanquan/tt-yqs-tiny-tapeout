@@ -62,6 +62,11 @@ always @(posedge clk) begin
         if (active_event) begin
             assert (state == READY || state == RECEIVE);
             assert (units_left != 0);
+            // Only a silent ROM event can precede the built-in terminator.
+            if (select_n) begin
+                assert (steve_index <= 38);
+                if (steve_index == 38) assert (!sounding);
+            end
             // Even the fastest frame has 16 clocks of prefetch margin.
             if (state == RECEIVE) assert (ticks_left >= pending_edges + 15);
             if (event_ends) assert (state == READY && take_record);
