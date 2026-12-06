@@ -90,11 +90,11 @@ module aquarium (
                 pixel_bit = (u == 18 && v != 6) || frame[6:1] == 31 ? color(~phase[5:2], 16'h10e6) : color(~phase[5:2], 16'hffff);
             if (v == 9 && u >= 20) pixel_bit = color(~phase[5:2], 16'h10e6);
             if (mouth && v == 10 && u >= 20 && u <= 21) pixel_bit = color(~phase[5:2], 16'hb10a);
-            // Bent arms and two raised fists in place of the side fin.
-            if ((v == 10 && (u == 10 || u == 16)) ||
-                (v == 11 && (u == 9 || u == 17)) ||
-                (v == 12 && (u == 8 || u == 18 || u == 4 || u == 5 || u >= 21)) ||
-                (v == 13 && ((u >= 5 && u <= 7) || (u >= 19 && u <= 21))) ||
+            // Only the near arm is visible in profile. It mirrors with the fish.
+            if ((v == 8 && u == 11) ||
+                ((v == 9 || v == 10) && u == 10) ||
+                (v == 11 && u >= 11 && u <= 14) ||
+                ((v == 9 || v == 10) && (u == 14 || u == 15)) ||
                 (v == 13 && (u == 10 || u == 15)) ||
                 (v == 14 && (u == 9 || u == 16)) ||
                 (v == 15 && ((u >= 8 && u <= 9) || (u >= 16 && u <= 18))))
