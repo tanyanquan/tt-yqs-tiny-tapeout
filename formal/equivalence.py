@@ -13,7 +13,7 @@ OUT = Path("build/formal/lec")
 FIELDS = {
     "segments": 7, "active_event": 1, "sounding": 1, "pwm": 1, "phase": 4,
     "select_n": 1, "previous_start": 1, "fast": 1, "bit_index": 5,
-    "steve_index": 6, "half_left": 13,
+    "steve_index": 6, "half_left": 13, "settling": 1,
     "half_period": 13, "shift": 32, "ticks_left": 8, "units_left": 16,
 }
 PLAYER_BITS = sum(FIELDS.values()) + 4

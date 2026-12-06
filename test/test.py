@@ -479,11 +479,17 @@ async def check_builtin_song(dut, fast):
     assert_quiet(dut)
     before_rest = len(edges)
     if fast:
-        # Release 100 ms into the pause. The caller immediately cues flash
-        # slot 1, well before the original 2.59048 s pause would expire.
+        # Release 100 ms into the pause, then chatter back to slot 0.
+        # Even a high after 10 ms of low must restart the quiet interval.
         await at_ns(onset + elapsed_ns + 100_000_000)
+        for low_us in (200, 200, 200, 10_000):
+            dut.ui_in.value = 0
+            await Timer(low_us, unit="us")
+            dut.ui_in.value = 1
+            await Timer(200, unit="us")
+            assert_quiet(dut)
         dut.ui_in.value = 0
-        await ClockCycles(dut.clk, 4)
+        await Timer(10_250, unit="us")
         assert_quiet(dut)
         assert len(edges) == before_rest
     else:

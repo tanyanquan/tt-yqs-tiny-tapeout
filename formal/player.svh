@@ -10,7 +10,7 @@ always @(posedge clk) begin
     assert (steve_index < 38 || steve_record == 0);
     if (!$initstate) begin
         if (!$past(rst_n) || $past(take_record && stop_record)) begin
-            assert (state == IDLE && select_n && !active_event);
+            assert (state == IDLE && select_n && !active_event && !settling);
             assert (!sclk && !audio && segments == 0);
         end
         if ($past(rst_n && take_record && active_event && next_units == 0)) begin
@@ -20,13 +20,26 @@ always @(posedge clk) begin
             assert (previous_start == (!$past(rst_n) || $past(start)));
         end
         if ($past(rst_n)) begin
-            // A low S1 clears the final built-in rest on this enable,
-            // whether released before the rest or partway through it.
-            if ($past(active_event && select_n && !sounding && !start && steve_record == 0))
-                assert (state == IDLE && !active_event && !previous_start);
-            if ($past(active_event && !(step && ticks_left == 0 && units_left == 1) &&
-                      (!select_n || sounding || start || steve_record != 0)))
-                assert (active_event && segments == $past(segments));
+            // First low during the final rest and every subsequent high
+            // reload the same 163,840-clock interval, even on its last tick.
+            if ($past(active_event && select_n && steve_record == 0 &&
+                      ((!settling && !start) || (settling && start)))) begin
+                assert (settling && phase == 0 && age == 0);
+                assert (units_left == (fast ? 16'd128 : 16'd64));
+            end else if ($past(settling)) begin
+                if ($past(phase == 15 && ticks_left == 0 && units_left == 1)) begin
+                    assert (state == IDLE && !settling && !previous_start);
+                end else begin
+                    assert (settling && phase == $past(phase) + 4'd1);
+                    if ($past(phase != 15)) begin
+                        assert (ticks_left == $past(ticks_left) && units_left == $past(units_left));
+                    end else if ($past(ticks_left != 0)) begin
+                        assert (ticks_left == $past(ticks_left) - 1 && units_left == $past(units_left));
+                    end else begin
+                        assert (age == 0 && units_left == $past(units_left) - 1);
+                    end
+                end
+            end else assert (!settling);
             if ($past(state == IDLE && (!start || previous_start)))
                 assert (state == IDLE);
             if ($past(state == IDLE && start && !previous_start)) begin
@@ -38,6 +51,8 @@ always @(posedge clk) begin
                 assert (fast == $past(fast));
                 if (state != IDLE) assert (select_n == $past(select_n));
             end
+            if ($past(active_event && !(step && ticks_left == 0 && units_left == 1)))
+                assert (active_event && segments == $past(segments));
             if ($past(active_event && !event_ends)) begin
                 assert (active_event && segments == $past(segments));
                 assert (pwm == $past(pwm) && half_period == $past(half_period));
@@ -55,6 +70,11 @@ always @(posedge clk) begin
                 assert (state == IDLE);
         end
         if (state == IDLE) assert (select_n && !active_event);
+        if (settling) begin
+            assert (active_event && select_n && steve_index == 38 && !cue);
+            assert (units_left <= (fast ? 16'd128 : 16'd64));
+            assert (ticks_left <= (fast ? 8'd79 : 8'd159));
+        end
         if (select_n) assert (cs_n && !sclk && !shifting && !pwm);
         if (!shifting) assert (!sclk && bit_index == 31);
         if (active_event) begin
@@ -63,7 +83,7 @@ always @(posedge clk) begin
             // Only a silent ROM event can precede the built-in terminator.
             if (select_n) begin
                 assert (steve_index <= 38);
-                if (steve_index == 38) assert (!sounding);
+                if (steve_index == 38) assert (!sounding && !audio && segments == 0);
             end
             // Even the fastest frame has 16 clocks of prefetch margin.
             if (state == RECEIVE) assert (ticks_left >= pending_edges + 15);

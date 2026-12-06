@@ -50,10 +50,14 @@ module flash_player (
     // Clock enables only. SPI runs at the full player rate in both modes.
     // A melody advances on every 16th enable, including the last tick.
     wire step = pwm || (&phase);
-    // Only the closing ROM rest has silence followed by the end marker.
-    // Sample S1 throughout it so a new cue needn't wait for the video loop.
-    wire release_rest = select_n && !start && (next_units == 0);
-    wire event_ends = release_rest || (step && (ticks_left == 0) && (units_left == 16'd1));
+    // Reuse the closing rest's timer to qualify release. After the first
+    // low, each bounce high reloads 10.24 ms, even on the last timer tick.
+    reg settling;
+    wire closing_rest = select_n && (next_units == 0);
+    wire [15:0] guard_units = fast ? 16'd128 : 16'd64;
+    wire restart_guard = active_event && closing_rest &&
+                         ((!start && !settling) || (start && settling));
+    wire event_ends = !restart_guard && step && (ticks_left == 0) && (units_left == 16'd1);
     wire take_record = (state == READY) && (!active_event || event_ends);
     wire cue = (state == IDLE) && start && !previous_start;
     wire shifting = (state == COMMAND) || (state == RECEIVE);
@@ -112,6 +116,7 @@ module flash_player (
     // the next record on the final tick keeps SPI timing out of musical time.
     always @(posedge clk) begin
         if (!rst_n) begin
+            settling <= 1'b0;
             phase <= 4'd0;
             pwm <= 1'b0;
             active_event <= 1'b0;
@@ -123,7 +128,13 @@ module flash_player (
             half_period <= 13'd0;
             half_left <= 13'd0;
         end else if (ce) begin
-            if (take_record) begin
+            if (restart_guard) begin
+                settling <= 1'b1;
+                phase <= 4'd0;
+                ticks_left <= tick_reload;
+                units_left <= guard_units;
+            end else if (take_record) begin
+                settling <= 1'b0;
                 phase <= 4'd0;
                 pwm <= next_pwm;
                 active_event <= !stop_record;

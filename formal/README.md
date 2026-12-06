@@ -41,11 +41,15 @@ physical correctness of the peripheral are outside these proofs.
   Separate assertion files are inserted into scratch copies of the top
   and player. They check pin directions, reset, start sampling, the initial
   SPI command/address, source and speed retention, ROM isolation, no
-  prefetch underrun, PWM duration and high time, bitmap capture and
+  prefetch underrun, PWM duration and high time, segment mask capture and
   stability, and stopping on an end marker. The proof maps the score ROM
   to constant logic so induction uses the actual score. It checks the
-  closing rest and end marker, early release, and preservation of other
-  events until their timers expire. The prefetch invariant counts
+  closing rest and end marker, and preservation of other events until
+  their timers expire. The first synchronized low during the closing rest
+  starts a silent 10.24 ms countdown at either tempo. The proof checks
+  each counter transition, reload on every high sample (even the last
+  tick), and return to idle after 163,840 consecutive low clocks.
+  The prefetch invariant counts
   the remaining SCK edges against the shortest event. No assumption
   requires flash to contain a stop word. An endless stream can play forever.
   The tests in `test/` still check musical content and real transactions.

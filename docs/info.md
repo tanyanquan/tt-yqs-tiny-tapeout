@@ -33,7 +33,7 @@ The seven-segment digit shows notes and animation masks only in normal mode. In 
 
 The player uses one **16 MHz** clock and one audio pin. Slot 0 plays the eight-bar vocal melody of Tomo’s *Le Poisson Steve* from on-chip ROM. It begins on E4 with no opening rest. D4 is tied across bars 4 and 5. The chip plays the lead alone. Cue it against a separate backing track if desired.
 
-Holding S1 adds a closing rest to slot 0. At normal tempo each pass lasts 21.18096 seconds (16 seconds of melody and 5.18096 seconds of silence). At double tempo it lasts 10.59048 seconds (8 seconds of melody and 2.59048 seconds of silence). If S1 is low when the melody ends, the player skips the closing rest. During the rest the digit is blank. Lower S1 to return to idle immediately, then raise it to cue another song. Rests within the melody and flash slots keep their own timing.
+Holding S1 adds a closing rest to slot 0. At normal tempo each pass lasts 21.18096 seconds (16 seconds of melody and 5.18096 seconds of silence). At double tempo it lasts 10.59048 seconds (8 seconds of melody and 2.59048 seconds of silence). For one pass, lower S1 during the melody. If S1 is low when the last note ends or goes low during the closing rest, the player replaces the remaining pause with a 10.24 ms release check. Each bounce high restarts the check. The digit stays blank. Allow at least 11 ms with S1 low after the last note and any bounce before raising S1 again. Rests within the melody and flash slots keep their own timing.
 
 An optional Tiny Tapeout QSPI Pmod supplies scores and recordings in slots 1–63. Slot N starts at byte N × 262144. Slot 0 never accesses flash. The player issues one mode-0 SPI read (command `0x03` and a 24-bit address), then fetches each 32-bit record while the previous one plays. SCK runs at 8 MHz and pauses low between reads. The next word takes 64 project clocks, leaving 16 clocks before even the shortest frame ends.
 
@@ -45,7 +45,7 @@ An optional Tiny Tapeout QSPI Pmod supplies scores and recordings in slots 1–6
 
 Lower S1 during playback for a single pass. Leaving S1 high repeats the built-in melody, flash score or PWM clip. The chip samples slot and speed at the start of each pass. A change during playback takes effect on the next pass. Reset stops playback and requires a fresh low-to-high transition.
 
-The two-stage synchronizer passes switch bounce, so use a clean edge for short clips or empty slots. The seven-segment digit shows the written note letter, blanks on rests and idle, and shows A or an embedded animation for PWM.
+Only the closing rest of slot 0 filters release bounce. Use a clean edge for short clips or empty slots. The seven-segment digit shows the written note letter, blanks on rests and idle, and shows A or an embedded animation for PWM.
 
 ### Flash records
 

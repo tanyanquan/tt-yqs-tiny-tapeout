@@ -32,7 +32,7 @@ vivado -mode batch -source fpga/build.tcl -tclargs 100T muselab aquarium
 
 1. Turn S1–S8 off. [Program the bitstream over JTAG](README.md#try-it-over-jtag). This leaves flash untouched.
 2. Steve should start swimming automatically. Tap BTN1 to reset the panel controller and player. Allow about a second for a fresh picture.
-3. Raise only S1. Steve sings for 16 seconds. Keep S1 high and he swims with his mouth closed for 5.18096 seconds before singing again. Lower S1 during the melody to skip the closing rest, or during the rest to end it early. Turn on S2 for double tempo on the next pass.
+3. Raise only S1. Steve sings for 16 seconds. Keep S1 high and he swims with his mouth closed for 5.18096 seconds before singing again. Lower S1 during the melody for one pass, or during the rest to end it early. Allow for the Arty’s 10 ms switch debounce plus 10.24 ms of stable low at the player after the melody. Turn on S2 for double tempo on the next pass.
 
 ## Tiny Tapeout header options
 

@@ -91,7 +91,7 @@ The Tiny Tapeout inputs and the Arty’s MuseLab switches use the same logical o
 
 For a repeating video, align the first E4 with the opening frame and hold S1. At 16 MHz, the closing rest rounds to 32,381 units of 160 µs each. Including two clocks to restart, consecutive E4 cues are 21.180960125 seconds apart at normal speed or 10.590480125 seconds apart at double speed. With a 21.181-second video and the nominal clock, the audio starts about 40 µs earlier on each repeat.
 
-Only slot 0 has this closing rest. If S1 is low at the last note’s end, the player skips the rest. If you lower S1 during the rest, the player returns to idle immediately. Select another song and raise S1 to cue it. Rests within the melody and all flash records keep their full duration.
+Only slot 0 has this closing rest. For one pass, lower S1 during the melody. If S1 is low when the last note ends or goes low during the closing rest, the player waits for 10.24 ms of continuous low before accepting a new cue. A bounce high restarts that wait. Leave S1 off for at least 11 ms after the melody ends and the switch settles, then raise it to cue another song. Rests within the melody and all flash records keep their full duration.
 
 These are the **default library** assignments. The Arty onboard wrapper protects the first 4 MiB of boot flash by blocking slots 1–15. Its [separate recording example](fpga/README.md#recorded-audio-in-slot-18) uses S4 + S7 for slot 18 and S2 high for 200 kHz. The ASIC and JD Pmod can start at any external slot from 1 to 63.
 
