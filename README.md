@@ -213,6 +213,6 @@ At 8 MHz SPI the player captures MISO on the 16 MHz clock edge that drives SCK l
 
 ## Silicon art
 
-The 27 × 18 µm Metal4 fish sits just left of the tile center, between the two nearest pairs of power straps. Its lower-left corner is at (143.92, 74.48) µm. Its 126 pixels have no electrical connections. The placement halo is 2 µm on each side. The [macro LEF](macros/ttgf_le_poisson_steve_art.lef) blocks routing on Metal1 through Metal4 across the full rectangle to keep wires out of the picture. [Artwork generator](macros/draw_fish.py)
+The 27 × 18 µm Metal4 fish sits just right of the tile center, between two pairs of power straps. Its lower-left corner is at (182.56, 70.56) µm. Its 126 pixels have no electrical connections. The placement halo is 2 µm on each side. The [macro LEF](macros/ttgf_le_poisson_steve_art.lef) blocks routing on Metal1 through Metal4 across the full rectangle to keep wires out of the picture. [Artwork generator](macros/draw_fish.py)
 
 ![Metal4 fish with feet swimming toward an eighth note](macros/fish.png)
