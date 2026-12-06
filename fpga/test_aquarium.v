@@ -122,13 +122,13 @@ module test_aquarium;
                     end
                     sx = pixel % 160 - dx;
                     // On the return swim, reflect the fish within columns
-                    // 4..95. The sand and kelp checks use screen coordinates.
+                    // 4..95 including the hands. Check kelp in screen coordinates.
                     if (frame % 128 >= 64) sx = 99 - sx;
                     sy = pixel / 160 - dy;
                     rgb = {high_byte, shift};
                     // Raised palms and the near shoulder turn with Steve.
-                    if (((sy >= 16 && sy < 20 && sx >= 8 && sx < 20) ||
-                         (sy >= 8 && sy < 12 && sx >= 80 && sx < 92) ||
+                    if (((sy >= 24 && sy < 28 && sx >= 20 && sx < 32) ||
+                         (sy >= 16 && sy < 20 && sx >= 80 && sx < 92) ||
                          (sy >= 36 && sy < 40 && sx >= 44 && sx < 52)) &&
                         rgb !== 16'h10e6)
                         $fatal(1, "Missing arm in frame %0d at local (%0d,%0d)", frame, sx, sy);

@@ -52,7 +52,7 @@ module aquarium (
     wire [1:0] bob = frame[3:2] ^ {2{frame[4]}};
     wire [7:0] local_x = x - {2'b00, swim_phase};
     wire [6:0] local_y = y - {5'b0, bob};
-    // The outstretched hands span columns 1..23. Reflect the sprite
+    // The tail and far hand span columns 2..23. Reflect the sprite
     // about column 12 on the return leg, leaving the tank stationary.
     wire [5:0] sprite_col = local_x[7:2];
     wire [5:0] u = frame[6] ? 6'd24 - sprite_col : sprite_col;
@@ -96,17 +96,14 @@ module aquarium (
                 pixel_bit = color(~phase[5:2], 16'h10e6);
         end
         // The near arm crosses the flank. The far arm emerges behind the head.
-        if ((v == 3 && (u == 1 || u == 3 || u == 5)) ||
-            (v == 4 && u >= 2 && u <= 4) ||
-            (v == 5 && (u == 3 || u == 4)) ||
-            (v == 6 && (u == 5 || u == 6)) ||
+        if ((v == 5 && (u == 4 || u == 6 || u == 8)) ||
+            (v == 6 && u >= 5 && u <= 7) ||
             (v == 7 && (u == 7 || u == 8)) ||
             (v == 8 && (u == 9 || u == 10)) ||
             (v == 9 && (u == 11 || u == 12)) ||
-            (v == 5 && u == 19) || (v == 4 && u == 20) ||
-            (v == 3 && u == 21) ||
-            (v == 2 && u >= 20 && u <= 22) ||
-            (v == 1 && (u == 19 || u == 21 || u == 23)))
+            (v == 5 && u == 19) ||
+            (v == 4 && u >= 20 && u <= 22) ||
+            (v == 3 && (u == 19 || u == 21 || u == 23)))
             pixel_bit = color(~phase[5:2], 16'h10e6);
     end
 
