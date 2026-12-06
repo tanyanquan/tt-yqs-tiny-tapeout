@@ -38,6 +38,12 @@ def mono_samples(wav):
 
 
 DISPLAYS = ("letter", "mouth", "vu", "linear", "spinner", "blank")
+LETTER_A = 0x77
+
+
+def pwm_header(mask):
+    """Pack segments G through A in bits 31–25 and set reserved bit 24."""
+    return (mask << 1) | 1
 
 
 def display_track(codes, rate, display):
@@ -52,7 +58,7 @@ def display_track(codes, rate, display):
         elif display == "blank":
             mask = 0
         elif display == "letter":
-            mask = 0x77
+            mask = LETTER_A
         else:
             start = block * rate // 50
             end = max(start + 1, (block + 1) * rate // 50)
@@ -101,10 +107,8 @@ def encode_pwm(path, slot, normal=False, display="letter"):
         left, frac = divmod(i * rate, carrier)
         sample = codes[left] * (carrier - frac) + codes[left + 1] * frac
         width, residual = divmod(sample * ticks + residual, scale)
-        # Keep the legacy default byte-for-byte. Bit 24 tags custom frames.
         if i % (carrier // 50) == 0:
-            mask = masks[i // (carrier // 50)]
-            header = 0x20 if display == "letter" else (mask << 1) | 1
+            header = pwm_header(masks[i // (carrier // 50)])
         struct.pack_into(">BBBB", payload, 4 * i, header, width, 0, 1)
     payload.extend(END)
     return payload
@@ -115,7 +119,7 @@ def main():
     parser.add_argument("wav", type=Path, help="PCM WAV, downmixed and peak-normalized")
     parser.add_argument("--slot", type=int, required=True, help="start selector (1–63)")
     parser.add_argument("--display", choices=DISPLAYS, default="letter",
-                        help="display animation (linear fills D6 toward D0, default: legacy letter A)")
+                        help="display animation (linear fills D6 toward D0, default: letter A)")
     parser.add_argument("--normal", action="store_true", help="100 kHz with S2 OFF")
     parser.add_argument("-o", "--output", type=Path, required=True)
     args = parser.parse_args()

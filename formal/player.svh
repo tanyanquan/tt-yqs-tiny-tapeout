@@ -43,16 +43,14 @@ always @(posedge clk) begin
                 assert (pwm == $past(pwm) && half_period == $past(half_period));
                 if (pwm) assert (age == $past(age) + 1);
             end
-            if ($past(take_record && !select_n && shift[24] && shift[15:0] == 1)) begin
+            // Every external duration-one word is a PWM frame, including
+            // both values of bit 24 and widths beyond the frame length.
+            if ($past(take_record && !select_n && shift[15:0] == 1)) begin
                 assert (active_event && pwm && age == 0);
                 assert (segments == $past(shift[31:25]));
                 assert (half_period == $past(shift[23:16]));
             end
-            if ($past(take_record && !select_n && shift[31:24] == 8'h20 &&
-                      shift[23:16] <= 160 && shift[15:0] == 1)) begin
-                assert (active_event && pwm && age == 0 && segments == 7'h77);
-                assert (half_period == $past(shift[23:16]));
-            end
+            if ($past(take_record && next_units != 1)) assert (!pwm);
             if ($past(take_record && (next_units == 0 || next_units == 16'hffff)))
                 assert (state == IDLE);
         end

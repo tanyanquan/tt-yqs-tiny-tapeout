@@ -27,14 +27,14 @@ class PwmTest(unittest.TestCase):
                 77, 70, 64, 58, 51, 45, 40, 40, 40, 40, 40, 40]
         normal = [0, 26, 51, 77, 102, 128, 154, 140, 116, 89, 80, 80, 80]
         for normal_mode, widths in [(False, fast), (True, normal)]:
-            expected = b"".join(bytes([0x20, w, 0, 1]) for w in widths) + bytes(4)
+            expected = b"".join(bytes([0xef, w, 0, 1]) for w in widths) + bytes(4)
             self.assertEqual(encode_pwm(self.path, 1, normal_mode), expected)
 
     def test_full_range_and_stop(self):
         for normal, ticks in [(False, 80), (True, 160)]:
             self.write(bytes([1, 128, 255, 255, 1]), 16_000_000 // ticks)
             widths = [0, ticks // 2, ticks, ticks, 0]
-            frames = b"".join(bytes([0x20, w, 0, 1]) for w in widths)
+            frames = b"".join(bytes([0xef, w, 0, 1]) for w in widths)
             self.assertEqual(encode_pwm(self.path, 18, normal), frames + bytes(4))
 
     def test_downmix_silence_and_common_rates(self):
@@ -44,12 +44,12 @@ class PwmTest(unittest.TestCase):
                 pair = b"".join(v.to_bytes(width, "little", signed=True)
                                 for v in (sample, -sample))
                 self.write(pair * (rate // 100), rate, width, channels=2)
-                self.assertEqual(encode_pwm(self.path, 1), b"\x20\x28\0\1" * 2000 + bytes(4))
+                self.assertEqual(encode_pwm(self.path, 1), b"\xef\x28\0\1" * 2000 + bytes(4))
 
     def test_stop_word_at_flash_boundary(self):
         # One record per input sample. Exactly one slot including the stop.
         self.write(bytes([128]) * 65535, 200_000)
-        record = b"\x20\x28\0\1"
+        record = b"\xef\x28\0\1"
         self.assertEqual(encode_pwm(self.path, 63), record * 65535 + bytes(4))
         # Crossing into another slot adds no padding or intermediate stop.
         self.write(bytes([128]) * 65537, 200_000)
@@ -68,16 +68,16 @@ class PwmTest(unittest.TestCase):
         self.assertEqual(display_track(bytes(31), 50, "spinner")[::5], [1, 2, 4, 8, 16, 32, 1])
         self.write(bytes([128] * 882 + [255] * 882 + [128]), 44100)
         for normal in (True, False):
-            legacy = encode_pwm(self.path, 1, normal)
+            default = encode_pwm(self.path, 1, normal)
             block = 2000 if normal else 4000
-            for mode, masks in [("mouth", [64, 63, 92]), ("vu", [0, 73, 72]),
+            for mode, masks in [("letter", [0x77]*3), ("mouth", [64, 63, 92]), ("vu", [0, 73, 72]),
                                 ("linear", [0, 127, 126]), ("blank", [0]*3), ("spinner", [1]*3)]:
                 data = encode_pwm(self.path, 1, normal, mode)
                 self.assertEqual(data[-4:], bytes(4))
                 for n in range(1, 4):
-                    self.assertEqual(data[n::4], legacy[n::4])
+                    self.assertEqual(data[n::4], default[n::4])
                 self.assertEqual(data[:-4:4], bytes((masks[i // block] << 1) | 1
-                                                   for i in range(len(legacy)//4 - 1)))
+                                                   for i in range(len(default)//4 - 1)))
 
     def test_invalid_slot_or_wav(self):
         for slot in (-1, 0, 64):

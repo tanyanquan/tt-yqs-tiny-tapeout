@@ -37,12 +37,12 @@ class DiagnosticTest(unittest.TestCase):
         sine = self.slot(4)[:200000]
         self.assertEqual(sine, sine[:800] * 250)
         self.assertEqual(sine[1:800:200], bytes([40, 60, 40, 20]))
-        self.assertEqual(sine[:800:4], bytes([0x20]) * 200)
+        self.assertEqual(sine[:800:4], bytes([0xef]) * 200)
         self.assertEqual(sine[2:800:4], bytes(200))
         self.assertEqual(sine[3:800:4], bytes([1]) * 200)
         for i in range(9):
             step = self.slot(5)[i * 24000:(i + 1) * 24000]
-            self.assertEqual(step, bytes([0x20, 10 * i, 0, 1]) * 6000)
-        self.assertEqual(self.slot(6)[:200000], bytes.fromhex("2000 0001 2050 0001") * 25000)
+            self.assertEqual(step, bytes([0xef, 10 * i, 0, 1]) * 6000)
+        self.assertEqual(self.slot(6)[:200000], bytes.fromhex("ef00 0001 ef50 0001") * 25000)
         self.assertEqual(self.slot(7)[:200008],
                          bytes.fromhex("63bc 186a") + sine + bytes.fromhex("a2f6 186a"))

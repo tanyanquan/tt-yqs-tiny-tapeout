@@ -5,6 +5,7 @@ from math import sin, tau
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from encode_pwm import LETTER_A, pwm_header
 from pack import END, SLOT_BYTES, SLOT_COUNT, encode_score
 
 
@@ -12,7 +13,7 @@ def pwm(width):
     """One raw 200 kHz frame. Test patterns need exact widths without normalization."""
     if not 0 <= width <= 80:
         raise ValueError("expected 0 to 80 high clocks")
-    return bytes((0x20, width, 0, 1))
+    return bytes((pwm_header(LETTER_A), width, 0, 1))
 
 
 def build_diagnostics():

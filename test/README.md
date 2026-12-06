@@ -60,8 +60,8 @@ The testbench drives one 16 MHz project clock. A simulated mode-0 SPI NOR accept
 | `held_start_loops_and_resamples` | Held S1 repeats slot 10, then switches to slot 11 at 200 kHz on the next pass. Each repeat issues a fresh read. Releasing S1 mid-clip lets it finish and return to idle. |
 | `flashed_pickup_and_enharmonic_notes` | The packed RTL example starts with a 124.96 ms rest. Db4 and C#4 share a 1,804 µs half-period and display `d` and `C` respectively. |
 | `pwm_stream_at_16mhz` | A continuous read with 35 ns simulated MISO delay after falling SCK covers widths 1–79 at 200 kHz and 1–159 at 100 kHz. Each pulse and the final stop are timed at the pins. |
-| `display_at_16mhz` | All 128 segment masks at both speeds with score and legacy PWM transitions, including blank with sound and lit with zero width. |
-| `mixed_records_at_16mhz` | Notes, rests and PWM share one transaction. Repeated 0% and 100% frames, one-clock pulses and the 160/161 width boundary exercise the decoder. A zero-width PWM frame continues playback. |
+| `display_at_16mhz` | All 128 segment masks at both speeds with transitions between scores and PWM, including blank with sound and lit with zero width. |
+| `mixed_records_at_16mhz` | Notes, rests and PWM share one transaction. Repeated 0% and 100% frames, one-clock pulses and the reserved bit exercise the decoder. A zero-width PWM frame continues playback. |
 | `erased_invalid_and_reset` | Empty slots, erased words and malformed notes stop playback without retrying while S1 is high. Reset silences the chip mid-address and mid-note. Start held through reset needs a new edge. Deselecting the project releases the bidirectional drivers. |
 | `aquarium_with_external_note` | `0xA8` keeps audio on OUTPUT 7 while reading slot 42. Reset with switches off restores the digit and the opening E of slot 0. |
 | `aquarium_stacked_audio` | `0xAA` routes audio to BIDIR 7. The model pulls the downstream RAM B select high. Slot 42 plays at normal speed with S2 cleared after reset. |

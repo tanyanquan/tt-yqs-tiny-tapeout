@@ -31,10 +31,10 @@ module flash_player (
     // high for the built-in score and low for the entire flash transaction.
     wire [31:0] record = select_n ? steve_record : shift;
     wire [2:0] next_letter = record[31:29];
-    // Bit 24 is a bitmap tag only on one-unit external records.
-    // This leaves all 13 pitch bits available to ordinary melodies.
-    wire bitmap = !select_n && shift[24] && (shift[15:0] == 16'd1);
-    wire [12:0] next_period = bitmap ? {5'b0, shift[23:16]} : record[28:16];
+    // Duration 1 is reserved for external PWM. All frames carry a segment
+    // mask and an eight-bit width. Bit 24 belongs only to score pitches.
+    wire next_pwm = !select_n && (shift[15:0] == 16'd1);
+    wire [12:0] next_period = next_pwm ? {5'b0, shift[23:16]} : record[28:16];
     wire [15:0] next_units = record[15:0];
     reg active_event;
     reg [15:0] units_left;
@@ -42,12 +42,6 @@ module flash_player (
     reg [12:0] half_period, half_left;
     reg sounding;
     reg [6:0] note_segments;
-    // Legacy PWM uses the A code and an untagged width of 0..160.
-    // Decode the buffered flash word at load, before prefetch overwrites it.
-    wire legacy_pwm = !select_n && (shift[31:29] == 3'd1) &&
-                    (shift[15:0] == 16'd1) &&
-                    (shift[28:16] <= 13'd160);
-    wire next_pwm = bitmap || legacy_pwm;
     wire next_sound = next_pwm || (next_letter != 0);
     wire stop_record = (next_units == 16'd0) || (next_units == 16'hffff) ||
                        (!next_pwm && (next_letter != 0) && (next_period == 0));
@@ -134,7 +128,7 @@ module flash_player (
                 pwm <= next_pwm;
                 active_event <= !stop_record;
                 // Capture before the SPI shift register starts the next word.
-                segments <= stop_record ? 7'd0 : (bitmap ? shift[31:25] : note_segments);
+                segments <= stop_record ? 7'd0 : (next_pwm ? shift[31:25] : note_segments);
                 sounding <= next_sound;
                 audio <= !stop_record && next_sound && (next_period != 0);
                 half_period <= next_period;

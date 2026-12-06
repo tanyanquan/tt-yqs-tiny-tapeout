@@ -37,7 +37,7 @@ module test_flash #(parameter [5:0] SONG = 0, parameter PWM_WIDTH = 0) (
         count = 0;
         data = {3'd5, 13'd1517, 16'd40, 64'd0};
         if (PWM_WIDTH != 0)
-            data[63:32] = {3'd1, PWM_WIDTH[12:0], 16'd1};
+            data[63:32] = {7'h77, 1'b1, PWM_WIDTH[7:0], 16'd1};
         do_bit = 0;
     end
     always @(posedge sclk) begin

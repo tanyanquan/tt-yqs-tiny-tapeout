@@ -119,8 +119,13 @@ async def at_ns(when):
 
 
 def event(letter, half_period, duration):
+    assert duration >= 2, "Single-unit records use pwm_frame()"
     word = ("RABCDEFG".index(letter) << 29) | (half_period << 16) | duration
     return word.to_bytes(4, "big")
+
+
+def pwm_frame(width, mask=0x77):
+    return bytes([(mask << 1) | 1, width, 0, 1])
 
 
 def store(memory, slot, data):
@@ -139,7 +144,7 @@ async def check_pitch(dut, half_period_us):
 async def exact_boundaries_and_recue(dut):
     # Literal test vectors independent of the packer, in the top flash slot.
     memory = {}
-    store(memory, 63, event("C", 100, 5) + event("R", 0, 1)
+    store(memory, 63, event("C", 100, 5) + event("R", 0, 2)
           + event("G", 83, 5) + bytes(4))
     dut.uio_in.value = MISO
     await reset(dut)
@@ -154,16 +159,16 @@ async def exact_boundaries_and_recue(dut):
         await check_pitch(dut, 100)
         unit_ns = 80_000 if fast else 160_000
         for elapsed, letter in [(5*unit_ns-300, "C"), (5*unit_ns+300, "R"),
-                                (6*unit_ns-300, "R"), (6*unit_ns+300, "G")]:
+                                (7*unit_ns-300, "R"), (7*unit_ns+300, "G")]:
             await at_ns(onset + elapsed)
             pins = int(dut.uo_out.value)
             assert pins & 0x7F == SEGMENTS[letter]
             if letter == "R":
                 assert pins == 0
         await check_pitch(dut, 83)
-        await at_ns(onset + 11*unit_ns - 300)
+        await at_ns(onset + 12*unit_ns - 300)
         assert int(dut.uo_out.value) & 0x7F == SEGMENTS["G"]
-        await at_ns(onset + 11*unit_ns + 300)
+        await at_ns(onset + 12*unit_ns + 300)
         assert_quiet(dut)
         # The released cue must not launch slot zero.
         await Timer(300, unit="us")
@@ -176,7 +181,7 @@ async def held_start_loops_and_resamples(dut):
     """Repeat a score, switch to PWM at the next cue, then release mid-pass."""
     memory = {}
     store(memory, 10, event("C", 100, 2) + bytes(4))
-    store(memory, 11, event("A", 40, 1) + event("A", 0, 1) + bytes(4))
+    store(memory, 11, pwm_frame(40) + pwm_frame(0) + bytes(4))
     dut.uio_in.value = MISO
     await reset(dut)
     flash = SerialNor(dut, memory)
@@ -219,7 +224,7 @@ async def pwm_stream_at_16mhz(dut):
         # Every nonconstant duty cycle has exactly two edges per frame.
         # The mixed test below checks 0% and 100%, which can merge frames.
         widths[slot] = [frame // 2] * 2 + list(range(1, frame))
-        store(memory, slot, b"".join(event("A", w, 1) for w in widths[slot]) + bytes(4))
+        store(memory, slot, b"".join(pwm_frame(w) for w in widths[slot]) + bytes(4))
 
     dut.uio_in.value = MISO
     await reset(dut)
@@ -249,7 +254,7 @@ async def pwm_stream_at_16mhz(dut):
 
 @cocotb.test()
 async def mixed_records_at_16mhz(dut):
-    """Check both inclusive bounds and every near miss in one SPI read."""
+    """Check pulse extremes and the duration-one boundary in one SPI read."""
     memory = {}
     dut.uio_in.value = MISO
     await reset(dut)
@@ -258,16 +263,16 @@ async def mixed_records_at_16mhz(dut):
     for fast in (False, True):
         frame = 80 if fast else 160
         # Zero-width PWM must not stop the read. Back-to-back 100% frames
-        # must not glitch. A width above 160, a different letter and a
-        # multi-unit A must still use the 16-clock melody tick.
+        # must not glitch. Only multi-unit notes and rests use melody ticks.
         records = [
             ("A", 0, 1, 1), ("A", 1, 1, 1), ("A", frame, 1, 1),
             ("A", frame, 1, 1), ("A", 0, 1, 1), ("A", 0, 1, 1),
             ("A", 39, 1, 1), ("A", 40, 1, 1), ("A", 160, 1, 1),
-            ("R", 0, 1, 16), ("A", 161, 1, 16), ("A", 60, 1, 1),
-            ("B", 60, 1, 16), ("A", 60, 2, 16), ("A", frame, 1, 1),
+            ("R", 0, 2, 16), ("A", 161, 1, 1), ("A", 60, 1, 1),
+            ("B", 60, 2, 16), ("A", 60, 2, 16), ("A", frame, 1, 1),
         ]
-        store(memory, 8, b"".join(event(l, w, n) for l, w, n, _ in records) + bytes(4))
+        store(memory, 8, b"".join(pwm_frame(w) if n == 1 else event(letter, w, n)
+                                  for letter, w, n, _ in records) + bytes(4))
         edges = []
         monitor = cocotb.start_soon(record_audio(dut, edges))
         await start(dut, 8, fast)
@@ -319,12 +324,12 @@ async def erased_invalid_and_reset(dut):
     assert flash.addresses == []
 
     # Neither an empty slot nor a bad record after real data should retry.
-    store(memory, 6, event("D", 60, 1) + event("E", 0, 25))
-    store(memory, 7, event("D", 60, 1))  # Erased word follows.
+    store(memory, 6, event("D", 60, 2) + event("E", 0, 25))
+    store(memory, 7, event("D", 60, 2))  # Erased word follows.
     slots = (5, 1, 2, 4, 6, 7)
     for slot in slots:
         await start(dut, slot)
-        await Timer(300, unit="us")
+        await Timer(400, unit="us")
         assert flash.addresses[-1] == slot * SLOT_SIZE
         assert_quiet(dut)
 
@@ -527,7 +532,7 @@ async def flash_to_builtin_and_back(dut):
         memory = {i: byte for i, byte in enumerate(path.read_bytes()) if byte != 0xFF}
     # Deliberately plant a different song at address zero. The built-in score
     # must still win, even immediately after the flash has been used.
-    store(memory, 0, event("F", 716, 1) + bytes(4))
+    store(memory, 0, event("F", 716, 2) + bytes(4))
     store(memory, 4, event("C", 200, 2) + bytes(4))
     dut.uio_in.value = MISO
     await reset(dut)
@@ -597,7 +602,7 @@ async def flashed_pickup_and_enharmonic_notes(dut):
 
 @cocotb.test()
 async def display_at_16mhz(dut):
-    """Sweep all bitmaps independently of audio, with score and legacy neighbors."""
+    """Sweep every segment mask with bit 24 both set and clear between notes."""
     memory = {}
     dut.uio_in.value = MISO
     await reset(dut)
@@ -607,10 +612,12 @@ async def display_at_16mhz(dut):
         frame = 80 if fast else 160
         # E4's half-period has bit 8 set. It must remain a normal score.
         data = event("E", 1517, 2)
-        for mask in range(128):
-            width = (frame // 2, 0, frame, 1)[mask % 4]
-            data += bytes([(mask << 1) | 1, width, 0, 1])
-        data += event("A", 0, 1) + event("C", 956, 2) + bytes(4)
+        # Each even header deliberately clears the reserved bit. In particular
+        # 0x20 must display 0x10, while 0xee and 0xef both display A (0x77).
+        for header in range(256):
+            width = (frame // 2, 0, frame, 1)[(header >> 1) % 4]
+            data += bytes([header, width, 0, 1])
+        data += pwm_frame(0) + event("C", 956, 2) + bytes(4)
         store(memory, 9, data)
         await start(dut, 9, fast)
         dut.ui_in.value = int(dut.ui_in.value) & ~1
@@ -618,7 +625,8 @@ async def display_at_16mhz(dut):
         await Timer(25, unit="ns")
         assert int(dut.uo_out.value) == 0x80 | SEGMENTS["E"]
         await Timer(32 * frame * CLOCK_PS, unit="ps")
-        for mask in range(128):
+        for header in range(256):
+            mask = header >> 1
             width = (frame // 2, 0, frame, 1)[mask % 4]
             assert int(dut.uo_out.value) == mask | (0x80 if width else 0)
             await Timer((frame - 1) * CLOCK_PS, unit="ps")
