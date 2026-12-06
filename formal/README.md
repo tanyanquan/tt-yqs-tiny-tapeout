@@ -55,8 +55,9 @@ physical correctness of the peripheral are outside these proofs.
   The tests in `test/` still check musical content and real transactions.
 * **Equivalence** — Yosys compares all 24 output bits and selected state
   witnesses for arbitrary input traces after reset. The comparison skips
-  pre-reset output values. The proof includes the player segment registers
-  behind the LCD mux and uses the routed aliases for scan coordinates.
+  pre-reset output values. The proof compares the audio register even in
+  silent mode, the segment registers behind the LCD mux and the routed
+  aliases for scan coordinates.
   The reference player FSM is expanded to match the routed one-hot
   encoding. Net names and encoding can change after resynthesis. Investigate
   mapping changes before diagnosing an RTL bug. Never assume matching state.

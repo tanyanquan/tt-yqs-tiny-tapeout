@@ -21,7 +21,9 @@ DISPLAY_FIELDS = {"state": 4, "phase": 6, "x": 8, "y": 7, "frame": 7, "mouth": 1
 DISPLAY_BITS = sum(DISPLAY_FIELDS.values())
 DISPLAY_END = PLAYER_BITS + DISPLAY_BITS
 TFT = ("tft_cs_n", "tft_sck", "tft_mosi", "tft_dc", "tft_rst_n")
-TOP_FIELDS = ("flash_clk", "start_sync", "start_meta", "dual_reset", "lcd_with_audio", *TFT)
+# The silent aquarium hides audio on both headers. Compare its registered
+# value too, since it gates the PWM countdown even when no pin carries it.
+TOP_FIELDS = ("audio", "flash_clk", "start_sync", "start_meta", "dual_reset", "lcd_with_audio", *TFT)
 TOP_BITS = DISPLAY_END + len(TOP_FIELDS)
 
 
@@ -121,7 +123,7 @@ def run(source, negative=False):
     elif result.returncode == 0 and "Induction step proven: SUCCESS!" in text:
         print("PASS: RTL and netlist equivalent after reset")
         return
-    raise SystemExit(f"Unexpected proof result. See {log}\n{text[-1500:]}")
+    raise SystemExit(f"Unexpected proof result. See {log}\n{text[-12000:]}")
 
 
 if __name__ == "__main__":
