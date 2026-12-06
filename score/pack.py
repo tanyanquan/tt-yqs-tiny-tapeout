@@ -8,7 +8,7 @@ sixteenth note. Prefix a pitch with '~' to continue it across a bar line.
 import argparse
 from pathlib import Path
 
-from score_parser import half_reload, read_events
+from score_parser import half_period_us, read_events
 
 
 SLOT_COUNT = 64
@@ -39,9 +39,7 @@ def encode_score(path, bpm):
         half_period = 0
         letter = 0
         if midi is not None:
-            half_period = half_reload(midi) + 1
-            if half_period > 8191:
-                raise ValueError(f"bar {bar}: {pitch} exceeds the 13-bit half-period range")
+            half_period = half_period_us(midi)
             letter = "ABCDEFG".index(pitch[0]) + 1
         word = (letter << 29) | (half_period << 16) | duration_units
         data.extend(word.to_bytes(4, "big"))
@@ -56,7 +54,7 @@ def build_image(paths, bpm=120):
     """Return packed bytes up to the last score. None denotes an erased slot."""
     if not 1 <= len(paths) <= SLOT_COUNT:
         raise ValueError(f"specify up to {SLOT_COUNT} slots, starting with '-' for built-in Steve")
-    if paths[0] is not None and paths[0].resolve() != SCORE_DIR / "lead.txt":
+    if paths[0] is not None:
         raise ValueError("slot 0 is on-chip Steve; use '-' before external scores or --slot N SCORE")
     image = bytearray()
     for slot, path in enumerate(paths[1:], start=1):

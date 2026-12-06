@@ -61,8 +61,6 @@ The first 4 MiB are reserved for FPGA configuration. The wrapper redirects slot 
 | 17 | S3 + S7 | Bubble Trail at `0x440000` | 4 s | 2 s |
 | 18–63 | S4 + S7 for slot 18 | Erased | Silent | Silent |
 
-**Older flash scores** used millisecond durations. This player reads those values as 160 µs units at normal speed, so the older demos last 1.28 s and 0.64 s. Repack from the original score files for the durations above. Scores packed in 160 µs units already match the player.
-
 ### Recorded audio in slot 18
 
 The separate 15-second listening test used a 44.1 kHz mono WAV and a **200 kHz** PWM stream. The recording is absent from the repository and the default image. To prepare your own clip, use an integer PCM WAV and run this command from the repository root.
@@ -81,7 +79,7 @@ A 15-second clip occupies 12,000,004 bytes from `0x480000` through `0xFF1B03`, i
 
 Reload the onboard `.bit` over JTAG. With S1 OFF, turn on **S2, S4 and S7** only, then raise S1. The default clip shows A. With this new bitstream, add `--display linear`, `mouth`, `vu`, `spinner` or `blank` to the encoder command to animate D0–D6 (segments A–G). The linear meter starts beside the audio indicator D7 and fills from D6 toward D0 as the peak rises. Silence lets it decay to zero, one LED every 20 ms. D7 still follows audio. Selecting a later occupied slot starts partway through the recording. The flash reader continues across slot boundaries until the stop word.
 
-For experimental 100 kHz playback, encode a separate file with `--normal` and leave S2 OFF. Both rates use 8 MHz SPI. Switching S2 alone changes the frame length and playback speed. Re-encode older 50–100% clips to use the full 0–100% range, with silence at 50%.
+For 100 kHz playback, encode a separate file with `--normal` and leave S2 OFF. Both rates use 8 MHz SPI. Switching S2 alone changes the frame length and playback speed.
 
 ### Standalone boot and flash backup
 

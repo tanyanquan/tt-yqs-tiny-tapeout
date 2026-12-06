@@ -47,7 +47,7 @@ In `0xA8`, OUTPUT 6 pulses RESET# and OUTPUT 7 drives audio. The Audio Pmod pull
 
 - **Arty A7-100T with the LCD directly on JD** — The picture, turns and singing worked with reset pulses on JD9 and JD10. After a power cycle and JTAG reload, the aquarium also started and recovered after BTN1 with JD9 pulsed and JD10 driven high after configuration. These builds always enabled the aquarium.
 - **Mode selection on the Arty** — A separate JTAG test ran the actual Tiny Tapeout top at 16 MHz with the built-in tune. All four modes worked after clearing the switches and cueing S1. Normal mode gave sound and note LEDs. The aquarium sang audibly in `0xA8` and `0xAA` and silently in `0xAC`. The FPGA adapter routed signals to separate headers to emulate the wiring. It did not use external flash.
-- **ASIC verification** — A local sweep checked all 256 reset patterns. The [RTL and gate-level tests](test/README.md) exercised all three aquarium modes and normal playback. The [one-tile GDS run](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions/runs/47425923166) for `4527305` passed precheck and formal equivalence.
+- **ASIC verification** — A local sweep checked all 256 reset patterns. The [RTL and gate-level tests](test/README.md) exercised all three aquarium modes and normal playback. The [GDS workflow](.github/workflows/gds.yaml) runs precheck and formal equivalence for each build. See [Verify a tapeout revision](#verify-a-tapeout-revision) for the checks to review.
 - **Still to test** — The actual Audio → LCD and Audio → QSPI stacks, mechanical fit on the Tiny Tapeout board and fabricated silicon. Driving JD10 high after FPGA configuration does not reproduce the Audio Pmod’s 1 kΩ pull-up during power-up.
 
 [Pinout and record format](docs/info.md) · [Arty A7 guide](fpga/README.md) · [Simulation and WAV](test/README.md) · [GitHub Actions](https://github.com/tanyanquan/tt-yqs-tiny-tapeout/actions)
@@ -127,7 +127,7 @@ Each line is one 4/4 bar containing 16 sixteenth-note ticks. `E4:4` is a quarter
 Db4:4 C#4:4 Bb4:4 A#4:4
 ```
 
-The digit shows d, C, b, A. The pitch is identical within each pair. Save the example as `my-song.txt` and pack it for slot 5, or pack multiple files in slot order with a leading `-` for the built-in slot.
+The digit shows d, C, b, A. The pitch is identical within each pair. Save the example as `my-song.txt` and pack it for slot 5, or pack multiple files in slot order with a leading `-` for the built-in slot. The packer rejects filenames in slot 0. To put a copy of Steve on flash, use `python3 score/pack.py --slot 5 -o build/slot5.bin score/lead.txt`.
 
 ```sh
 python3 score/pack.py --slot 5 --bpm 120 -o build/slot5.bin my-song.txt
@@ -199,7 +199,7 @@ Each 256 KiB slot holds 65,536 four-byte records. Reserve one record at the end 
 
 In `0xAC` mode no pin carries audio. In seven-segment mode the decimal point shares the audio pin, so it can glow during recorded silence. A change in average pin voltage between idle and PWM silence can cause a click at the start or end of playback.
 
-**Custom recordings.** Duration 1 always selects PWM. Re-encode trial clips that used a note letter in place of a display mask. Start at low volume.
+**Custom recordings.** Duration 1 always selects PWM. Start at low volume.
 
 ## Verify a tapeout revision
 

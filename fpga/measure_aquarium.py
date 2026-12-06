@@ -1,4 +1,4 @@
-"""Measure mapped GF180 area of the complete experimental TT top. Run at the repository root."""
+"""Estimate the GF180 logic area of the complete Tiny Tapeout design. Run at the repository root."""
 import argparse
 from pathlib import Path
 import re

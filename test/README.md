@@ -13,7 +13,7 @@ make -C test -B SIM=icarus
 python -m cocotb_tools.check_results test/results.xml
 ```
 
-Expect 12 cocotb tests through the Tiny Tapeout pins and 12 Python tests covering the encoders and diagnostic image. Allow several minutes for the two complete Steve playbacks, which alone simulate about 508 million clock cycles. The [test workflow](../.github/workflows/test.yaml) also builds the demo scores. Its `test-results` artifact contains the WAV, FST trace and XML report. The separate `qspi-song-library` artifact contains the flash image.
+The regression runs cocotb tests through the Tiny Tapeout pins and Python tests covering the encoders, diagnostic image and jukebox. Allow several minutes for the two complete Steve playbacks, which alone simulate about 508 million clock cycles. The [test workflow](../.github/workflows/test.yaml) also builds the demo scores. Its `test-results` artifact contains the WAV, FST trace and XML report. The separate `qspi-song-library` artifact contains the flash image.
 
 ## Listen to Steve
 

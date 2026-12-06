@@ -3,10 +3,24 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from pack import encode_score, SCORE_DIR
+from pack import build_image, encode_score, SCORE_DIR, SLOT_BYTES
+from score_parser import half_period_us, midi_note
 
 
 class ScoreTest(unittest.TestCase):
+    def test_slot_zero_requires_placeholder(self):
+        lead = SCORE_DIR / "lead.txt"
+        with self.assertRaisesRegex(ValueError, "slot 0 is on-chip"):
+            build_image([lead, SCORE_DIR / "harbor_lights.txt"])
+        # The same file is valid as a real external score.
+        self.assertEqual(build_image([None, lead]), b"\xff" * SLOT_BYTES + encode_score(lead, 120))
+
+    def test_half_period_range(self):
+        self.assertEqual(half_period_us(midi_note("A4")), 1136)
+        self.assertEqual(half_period_us(midi_note("B1")), 8099)
+        with self.assertRaisesRegex(ValueError, "13-bit"):
+            half_period_us(midi_note("A#1"))
+
     def test_demo_scores(self):
         for name, seconds in [("lead", 16), ("harbor_lights", 8), ("bubble_trail", 4)]:
             data = encode_score(SCORE_DIR / (name + ".txt"), 120)

@@ -13,12 +13,13 @@ def midi_note(pitch):
     return (int(octave) + 1) * 12 + SEMITONES[letter] + {"#": 1, "b": -1, "": 0}[accidental]
 
 
-def half_reload(midi):
+def half_period_us(midi):
+    """Return the 13-bit half-period stored directly in a score record."""
     hz = 440.0 * 2 ** ((midi - 69) / 12)
-    reload_value = round(1_000_000 / (2 * hz)) - 1
-    if not 1 <= reload_value <= 8191:
+    period = round(500_000 / hz)
+    if not 1 <= period <= 8191:
         raise ValueError(f"MIDI note {midi} falls outside the player's 13-bit pitch range")
-    return reload_value
+    return period
 
 
 def read_events(path):

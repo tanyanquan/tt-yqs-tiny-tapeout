@@ -7,7 +7,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from pack import END, SLOT_BYTES, SLOT_COUNT, encode_score
-from score_parser import SCORE, half_reload, midi_note
+from score_parser import SCORE, half_period_us, midi_note
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,9 +48,7 @@ def encode_melody(notes, bpm):
         previous = end
         tone = gap = 0
         if name != "R":
-            period = half_reload(midi_note(name)) + 1
-            if period > 8191:
-                raise ValueError(f"Half-period too long for {name}")
+            period = half_period_us(midi_note(name))
             tone = (("ABCDEFG".index(name[0]) + 1) << 13) | period
             # Take the articulation gap out of the note, keeping the beat intact.
             following = tokens[i + 1][0] if i + 1 < len(tokens) else "R"
